@@ -41576,8 +41576,10 @@ function buildSheetDoctors(rows) {
     var toks = tokens(full);
     if (!toks.length) continue;
     var key = keyOf(toks);
-    var d = map[key];
-    if (!d) { d = map[key] = { name: full, nom: nom, ape: ape, toks: toks, key: key, cats: [], esps: [], cons: [], tels: [], pisos: [], cels: [], coms: [], src: [] }; list.push(d); }
+    // UNA FILA = UN REGISTRO: la pantalla muestra exactamente las filas de la hoja (no se unen las repetidas)
+    var occKey = key + "|" + strip(esp), occN = (map[occKey] = (map[occKey] || 0) + 1);
+    var d = { name: full, nom: nom, ape: ape, toks: toks, key: key, uid: occKey + "|" + occN, esp0: strip(esp), cats: [], esps: [], cons: [], tels: [], pisos: [], cels: [], coms: [], src: [] };
+    list.push(d);
     d.src.push({ n: n + 1, cat: cat, esp: esp, cons: cons });     // de qué fila(s) de la hoja salió
     pushUnique(d.cats, cat);
     pushUnique(d.esps, esp);
@@ -41614,7 +41616,13 @@ function applyDiff(sheetDocs, manual) {
 
   // Emparejar 1 a 1: cada doctor del Sheet con un solo doctor del sistema (primero nombre idéntico, luego parecido)
   var claimedE = {}, sClaim = {};
+  function espHit(e, s) { return !!s.esp0 && (strip(e.d.departamento || "") + "|" + strip(e.d.especialidad || "")).indexOf(s.esp0) >= 0; }
   sheetDocs.forEach(function (s, si) {
+    for (var ei = 0; ei < exist.length; ei++)
+      if (!claimedE[ei] && exist[ei].key === s.key && espHit(exist[ei], s)) { claimedE[ei] = true; sClaim[si] = ei; break; }
+  });
+  sheetDocs.forEach(function (s, si) {
+    if (sClaim[si] != null) return;
     for (var ei = 0; ei < exist.length; ei++)
       if (!claimedE[ei] && exist[ei].key === s.key) { claimedE[ei] = true; sClaim[si] = ei; break; }
   });
@@ -41674,10 +41682,10 @@ function applyDiff(sheetDocs, manual) {
   // Altas
   var usedIds = {}; store.doctors.forEach(function (d) { usedIds[String(d.id)] = 1; });
   toAdd.forEach(function (s) {
-    var id = "gs_" + hash36(s.key); while (usedIds[id]) id += "x"; usedIds[id] = 1;
+    var id = "gs_" + hash36(s.uid); while (usedIds[id]) id += "x"; usedIds[id] = 1;
     store.doctors.push({
       id: id, name: s.name,
-      especialidad: s.cats[0] || s.esps[0] || "",
+      especialidad: (s.esps.join(" / ") || s.cats.join(" / ")),
       departamento: s.esps.join(" / "),
       consultorio: s.cons.join(" / "),
       piso: s.pisos.join(" / "), nombre: s.nom, apellido: s.ape,
@@ -41834,7 +41842,9 @@ window.gsVerify = function () {
 
     var claimedE = {}, sClaim = {};
 
-    docs.forEach(function (s, si) { for (var ei = 0; ei < exist.length; ei++) if (!claimedE[ei] && exist[ei].key === s.key) { claimedE[ei] = true; sClaim[si] = ei; break; } });
+    function espHit(e, s) { return !!s.esp0 && (strip(e.d.departamento || "") + "|" + strip(e.d.especialidad || "")).indexOf(s.esp0) >= 0; }
+docs.forEach(function (s, si) { for (var ei = 0; ei < exist.length; ei++) if (!claimedE[ei] && exist[ei].key === s.key && espHit(exist[ei], s)) { claimedE[ei] = true; sClaim[si] = ei; break; } });
+docs.forEach(function (s, si) { if (sClaim[si] != null) return; for (var ei = 0; ei < exist.length; ei++) if (!claimedE[ei] && exist[ei].key === s.key) { claimedE[ei] = true; sClaim[si] = ei; break; } });
 
     docs.forEach(function (s, si) {
 
@@ -41889,7 +41899,7 @@ window.gsVerify = function () {
 
       '📄 Hoja leída: <b>' + E(x.id) + '</b> · pestaña (gid) <b>' + E(x.gid || "primera") + '</b><br>' +
 
-      'Filas de datos leídas: <b>' + (docs.rowCount || 0) + '</b> → doctores únicos en la hoja: <b>' + docs.length + '</b> · doctores en pantalla: <b>' + store.doctors.length + '</b><br>' +
+      'Filas de datos leídas: <b>' + (docs.rowCount || 0) + '</b> → registros en la hoja (1 fila = 1 registro): <b>' + docs.length + '</b> · doctores en pantalla: <b>' + store.doctors.length + '</b><br>' +
 
       'Coinciden por nombre: <b>' + (docs.length - onlySheet.length) + '</b> · con datos distintos: <b style="color:#b91c1c">' + diffs.length + '</b> · solo en la hoja: <b>' + onlySheet.length + '</b> · solo en la app: <b>' + onlyApp.length + '</b></div>';
 

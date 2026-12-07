@@ -4002,6 +4002,7 @@ window.showPage = function(id) {
             <button class="btn btn-secondary no-print" onclick="printDoctoresList()" style="padding:6px 14px;font-size:12px;">🖨️ Imprimir Lista</button>
             <button class="btn btn-primary no-print" onclick="projectDoctoresList()" title="Abrir diapositivas automáticas para TV / proyector" style="padding:6px 14px;font-size:12px;">📺 Proyectar</button>
             <button class="btn btn-secondary no-print" onclick="gsSyncDoctors(true)" title="Actualizar la lista desde Google Sheets" style="padding:6px 14px;font-size:12px;">🔄 Sincronizar Sheets</button>
+            <button class="btn btn-secondary no-print" onclick="gsVerify()" title="Comparar lo que se ve en pantalla con la hoja de Google, sin cambiar nada" style="padding:6px 14px;font-size:12px;">🔍 Verificar</button>
             <button class="btn btn-secondary no-print" onclick="gsSetSource()" title="Cambiar el enlace de la hoja de Google" style="padding:6px 10px;font-size:12px;">⚙</button>
             <span id="gs-sync-status" class="no-print" style="font-size:11px;color:var(--muted);"></span>
           </div>
@@ -41576,7 +41577,8 @@ function buildSheetDoctors(rows) {
     if (!toks.length) continue;
     var key = keyOf(toks);
     var d = map[key];
-    if (!d) { d = map[key] = { name: full, nom: nom, ape: ape, toks: toks, key: key, cats: [], esps: [], cons: [], tels: [], pisos: [], cels: [], coms: [] }; list.push(d); }
+    if (!d) { d = map[key] = { name: full, nom: nom, ape: ape, toks: toks, key: key, cats: [], esps: [], cons: [], tels: [], pisos: [], cels: [], coms: [], src: [] }; list.push(d); }
+    d.src.push({ n: n + 1, cat: cat, esp: esp, cons: cons });     // de qué fila(s) de la hoja salió
     pushUnique(d.cats, cat);
     pushUnique(d.esps, esp);
     if (cons && cons !== "-") { pushUnique(d.cons, cons); if (piso && piso !== "-") pushUnique(d.pisos, piso); }
@@ -41585,6 +41587,8 @@ function buildSheetDoctors(rows) {
     pushUnique(d.coms, com);
   }
   list.hasPiso = C.piso >= 0;
+  list.hasCel = C.cel >= 0; list.hasCom = C.com >= 0; list.hasCat = C.cat >= 0; list.hasEsp = C.esp >= 0;
+  list.rowCount = rows.length - start;
   return list;
 }
 
@@ -41651,12 +41655,17 @@ function applyDiff(sheetDocs, manual) {
       d.gsPrev = { telefono: d.telefono || "", consultorio: d.consultorio || "", piso: d.piso || "" };   // valor anterior (recuperable)
       d.telefono = tel; d.consultorio = cons; d.piso = pisoN; d.nombre = s.nom; d.apellido = s.ape; ch = true;
     }
-    var celS = s.cels.join(" / "), comS = s.coms.join(" · "), catS = s.cats[0] || "";
-    if (celS && clean(d.celular) !== celS) { d.celular = celS; ch = true; }
-    if (comS && clean(d.comentario) !== comS) { d.comentario = comS; ch = true; }
-    if (catS && clean(d.categoria) !== catS) { d.categoria = catS; ch = true; }
-    if (blank(d.especialidad) && (s.cats[0] || s.esps[0])) { d.especialidad = s.cats[0] || s.esps[0]; ch = true; }
-    if (blank(d.departamento) && s.esps.length) { d.departamento = s.esps.join(" / "); ch = true; }
+    var celS = s.cels.join(" / "), comS = s.coms.join(" · "), catS = s.cats.join(" / "), espS = s.esps.join(" / ") || catS;
+    // La hoja manda: celular, comentario, categoría y especialidad se igualan SIEMPRE (también se vacían si la hoja los tiene vacíos)
+    if (sheetDocs.hasCel && clean(d.celular) !== celS) { d.celular = celS; ch = true; }
+    if (sheetDocs.hasCom && clean(d.comentario) !== comS) { d.comentario = comS; ch = true; }
+    if (sheetDocs.hasCat && clean(d.categoria) !== catS) { d.categoria = catS; ch = true; }
+    if (espS && clean(d.especialidad) !== espS) { d.especialidad = espS; ch = true; }
+    if (sheetDocs.hasEsp && clean(d.departamento) !== s.esps.join(" / ")) { d.departamento = s.esps.join(" / "); ch = true; }
+    if (keyOf(tokens(d.name)) !== s.key) {      // nombre completo como en la hoja (se conserva el Dr./Dra. si lo tenía)
+      var pm = String(d.name || "").match(/^\s*(DRA?\.?|LICDA?\.?|ING\.?)\s+/i);
+      d.name = (pm ? pm[0] : "") + s.name; ch = true;
+    }
     if (ch) filled++;
   });
 
@@ -41794,6 +41803,118 @@ window.gsSetSource = function () {
   _declinedSig = ""; run(true);
 };
 window.gsSyncDoctors = function (manual) { run(!!manual); };
+
+// ── Verificar: compara lo que se muestra en pantalla contra la hoja, sin cambiar nada ──
+
+function gsVerifyShow(html) {
+
+  var o = document.getElementById("gs-verify-bg"); if (o) o.remove();
+
+  o = document.createElement("div"); o.id = "gs-verify-bg";
+
+  o.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px";
+
+  o.innerHTML = '<div style="background:var(--surface,#fff);color:var(--text,#1a2840);border-radius:12px;max-width:980px;width:100%;max-height:90vh;overflow:auto;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.4);font-size:13px">' +
+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:16px">🔍 Verificación contra Google Sheets</b><button class="btn btn-secondary" onclick="document.getElementById(\'gs-verify-bg\').remove()">Cerrar</button></div>' + html + '</div>';
+
+  document.body.appendChild(o);
+
+}
+
+window.gsVerify = function () {
+
+  gsVerifyShow('<div style="padding:20px">⏳ Leyendo la hoja…</div>');
+
+  loadRows().then(function (rows) {
+
+    var docs = buildSheetDoctors(rows), x = getSrc();
+
+    var exist = store.doctors.map(function (d) { var t = tokens(d.name); return { d: d, toks: t, key: keyOf(t) }; });
+
+    var claimedE = {}, sClaim = {};
+
+    docs.forEach(function (s, si) { for (var ei = 0; ei < exist.length; ei++) if (!claimedE[ei] && exist[ei].key === s.key) { claimedE[ei] = true; sClaim[si] = ei; break; } });
+
+    docs.forEach(function (s, si) {
+
+      if (sClaim[si] != null) return;
+
+      var best = -1, bs = 0;
+
+      for (var ei = 0; ei < exist.length; ei++) { if (claimedE[ei] || !same(exist[ei], s)) continue; var sc = exist[ei].toks.filter(function (t) { return s.toks.indexOf(t) >= 0; }).length; if (sc > bs) { bs = sc; best = ei; } }
+
+      if (best >= 0) { claimedE[best] = true; sClaim[si] = best; }
+
+    });
+
+    var E = function (v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+
+    var diffs = [], onlySheet = docs.filter(function (s, si) { return sClaim[si] == null; }), onlyApp = exist.filter(function (e, ei) { return !claimedE[ei]; });
+
+    docs.forEach(function (s, si) {
+
+      if (sClaim[si] == null) return;
+
+      var d = exist[sClaim[si]].d, f = [];
+
+      function cmp(lbl, a, b) { if (clean(a) !== clean(b)) f.push('<tr><td>' + lbl + '</td><td style="color:#b91c1c">' + E(clean(a) || "—") + '</td><td style="color:#15803d">' + E(clean(b) || "—") + '</td></tr>'); }
+
+      cmp("Nombre", d.name, s.name);
+
+      if (docs.hasCat) cmp("Categoría", d.categoria, s.cats.join(" / "));
+
+      cmp("Especialidad", d.especialidad, s.esps.join(" / ") || s.cats.join(" / "));
+
+      if (docs.hasPiso) cmp("Piso", d.piso, s.pisos.join(" / "));
+
+      cmp("Consultorio", d.consultorio, s.cons.join(" / "));
+
+      cmp("Teléfono", d.telefono, s.tels.join(" / "));
+
+      if (docs.hasCel) cmp("Celular", d.celular, s.cels.join(" / "));
+
+      if (docs.hasCom) cmp("Comentario", d.comentario, s.coms.join(" · "));
+
+      if (f.length) diffs.push('<div style="margin:10px 0"><b>' + E(s.name) + '</b><table style="width:100%;border-collapse:collapse;margin-top:4px"><tr><th style="text-align:left;width:130px">Campo</th><th style="text-align:left">En pantalla (app)</th><th style="text-align:left">En la hoja</th></tr>' + f.join("") + '</table></div>');
+
+    });
+
+    var multi = docs.filter(function (s) { return s.src.length > 1; });
+    var multiHtml = multi.length ? '<b>📑 Doctores que aparecen en MÁS DE UNA fila de la hoja (' + multi.length + '):</b><div style="font-size:12px;margin:2px 0 6px;color:var(--muted)">Por eso la app les muestra varias especialidades unidas con « / ». Revisa esas filas en la hoja; si una sobra, bórrala o corrígela.</div>' +
+      multi.map(function (s) { return '<div style="margin:6px 0;padding:6px 8px;border:1px solid var(--border,#e2e8f0);border-radius:6px"><b>' + E(s.name) + '</b> → app mostrará: <i>' + E(s.esps.join(" / ")) + '</i>' + s.src.map(function (r) { return '<div style="font-size:12px">fila ≈ ' + r.n + ': ' + E(r.cat) + ' · <b>' + E(r.esp) + '</b>' + (r.cons ? ' · cons. ' + E(r.cons) : '') + '</div>'; }).join("") + '</div>'; }).join("") : "";
+    var list = function (arr, fn) { return arr.length ? '<div style="max-height:140px;overflow:auto;font-size:12px;margin:4px 0 10px">' + arr.map(fn).join(" · ") + '</div>' : ""; };
+
+    var h = '<div style="background:rgba(79,95,213,.08);border-radius:8px;padding:10px 12px;margin-bottom:10px;line-height:1.6">' +
+
+      '📄 Hoja leída: <b>' + E(x.id) + '</b> · pestaña (gid) <b>' + E(x.gid || "primera") + '</b><br>' +
+
+      'Filas de datos leídas: <b>' + (docs.rowCount || 0) + '</b> → doctores únicos en la hoja: <b>' + docs.length + '</b> · doctores en pantalla: <b>' + store.doctors.length + '</b><br>' +
+
+      'Coinciden por nombre: <b>' + (docs.length - onlySheet.length) + '</b> · con datos distintos: <b style="color:#b91c1c">' + diffs.length + '</b> · solo en la hoja: <b>' + onlySheet.length + '</b> · solo en la app: <b>' + onlyApp.length + '</b></div>';
+
+    if (!diffs.length && !onlySheet.length && !onlyApp.length) h += '<div style="color:#15803d;font-weight:700;padding:8px">✅ Todo coincide con la hoja.</div>';
+
+    else h += '<div style="margin-bottom:8px">Pulsa <b>🔄 Sincronizar Sheets</b> para igualar la app a la hoja (lo que está en rojo se reemplaza por lo verde).</div>';
+
+    if (onlySheet.length) h += '<b>➕ Están en la hoja y faltan en la app (' + onlySheet.length + '):</b>' + list(onlySheet, function (s) { return E(s.name); });
+
+    if (onlyApp.length) h += '<b>➖ Están en la app y NO en la hoja (' + onlyApp.length + ') — se quitarían al sincronizar:</b>' + list(onlyApp, function (e) { return E(e.d.name); });
+
+    h += multiHtml;
+    if (diffs.length) h += '<b>✏️ Doctores con datos distintos (' + diffs.length + '):</b>' + diffs.join("");
+
+    gsVerifyShow(h);
+
+  }).catch(function (e) {
+
+    gsVerifyShow('<div style="padding:14px;color:#b91c1c"><b>❌ No se pudo leer la hoja:</b> ' + String(e && e.message || e).replace(/</g, "&lt;") + '<br><br>Si el archivo es un <b>.xlsx</b> subido a Drive (aparece la etiqueta «.XLSX» junto al título), Google no permite leerlo desde aquí: ábrelo y usa <b>Archivo → Guardar como Hoja de cálculo de Google</b>, comparte la copia como «Cualquier persona con el enlace: lector» y pega el nuevo enlace con el botón ⚙️.</div>');
+
+  });
+
+};
+
+
 
 function start() {
   setTimeout(function () { run(false); }, 1500);

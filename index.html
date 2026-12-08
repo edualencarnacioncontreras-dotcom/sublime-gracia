@@ -14458,6 +14458,7 @@ Sigue estas reglas:
       <h2>🚨 Monitoreo de Emergencia</h2>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="padding:9px 14px;font-size:20px;line-height:1" title="Búsqueda rápida: orden o paciente (atajo: tecla /)" aria-label="Búsqueda rápida" onclick="moeQkOpen()">🔍</button>
       <button class="moe-btn-err" onclick="moeOpen()">🚨 Error de emergencia</button>
       <button class="moe-btn-pr" style="padding:11px 18px;font-size:14px" onclick="moePrintDlg()">🖨️ Imprimir comprobantes</button>
       <button class="moe-btn-pr" style="padding:11px 18px;font-size:14px;background:#4f5fd5" onclick="moeStOpen()">📊 Estadística de errores</button>
@@ -42834,6 +42835,49 @@ window.moeCfOpen=function(){
   $('moe-cf-sla').value=c.sla;$('moe-cf-re').value=c.reinc;$('moe-cf-ar').value=c.areaMax;$('moe-cf-bg').classList.add('open');
 };
 window.moeCfSave=function(){jset(CKEY,{sla:+val('moe-cf-sla')||24,reinc:+val('moe-cf-re')||3,areaMax:+val('moe-cf-ar')||10});moeX('moe-cf-bg');moeRender();toast('✅ Configuración guardada');};
+
+/* 🔍 Búsqueda rápida: número de orden o paciente, en TODO el historial (aunque no esté en el período ni en la lista) */
+window.moeQkOpen=function(){
+  mkDlg('moe-qk-bg','🔍 Búsqueda rápida','#4f5fd5','<div style="padding:14px 20px 4px"><input type="text" id="moe-qk-in" autocomplete="off" placeholder="N.º de orden o nombre del paciente…" oninput="moeQkRender()" style="width:100%;padding:11px 14px;font-size:15px;border:2px solid #4f5fd5;border-radius:8px;background:var(--surface,#fff);color:var(--text)"></div><div id="moe-qk-body" style="padding:6px 20px 14px;max-height:62vh;overflow:auto"></div>','<span id="moe-qk-n" style="margin-right:auto;font-size:12px;color:var(--muted)"></span><button class="moe-btn-pr" onclick="moeX(\'moe-qk-bg\')">Cerrar</button>',760);
+  $('moe-qk-bg').classList.add('open');
+  var i=$('moe-qk-in');i.value='';moeQkRender();setTimeout(function(){i.focus();},60);
+};
+window.moeQkGo=function(id){moeX('moe-qk-bg');moeGoto(id);};
+window.moeQkRender=function(){
+  var box=$('moe-qk-body'),cnt=$('moe-qk-n');if(!box)return;
+  var raw=val('moe-qk-in'),q=norm(raw);
+  if(!q){box.innerHTML='<div class="moe-empty">Escribe un número de orden o el nombre del paciente.</div>';cnt.textContent='';return;}
+  var words=q.split(' ');
+  var res=load().filter(function(r){var h=norm([r.orden,r.paciente,r.empleado,r.por,r.error,r.area].join(' '));return words.every(function(w){return h.indexOf(w)>=0;});}).sort(function(a,b){return new Date(b.ts)-new Date(a.ts);});
+  cnt.textContent=res.length+' resultado(s)'+(res.length>30?' · mostrando los 30 más recientes':'');
+  if(!res.length){box.innerHTML='<div class="moe-empty">No se encontró ninguna devolución con «'+esc(raw)+'».</div>';return;}
+  function ln(l,v){return '<div style="font-size:13px;margin-top:4px"><span style="color:var(--muted)">'+l+':</span> '+v+'</div>';}
+  box.innerHTML=res.slice(0,30).map(function(r){
+    var an=!!r.anulado,ok=r.estado==='corregido';
+    var H=(r.hist&&r.hist.length)?r.hist.slice():[{ts:r.ts,por:r.por,acc:'Registró',det:'(registro anterior al historial)'}];
+    var last=H[H.length-1];
+    var tag=an?'<span class="moe-tag dev">🚫 Anulada</span>':ok?'<span class="moe-tag ok">✔ Corregido</span>':'<span class="moe-tag dev">En corrección</span>';
+    var est=an?'Anulada por <b>'+esc(r.anulado.por||'—')+'</b> · '+(r.anulado.ts?fmt(r.anulado.ts):'—')+(r.anulado.motivo?' · Motivo: '+esc(r.anulado.motivo):'')
+      :ok?'Corregido por <b>'+esc(r.corrPor||'—')+'</b> · '+(r.corrTs?fmt(r.corrTs):'—')
+      :'Pendiente de corrección'+ovdTag(r);
+    return '<div style="border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px'+(an?';opacity:.8':'')+'">'+
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="font-size:15px"><b>Orden '+esc(r.orden||'—')+'</b> · '+esc(r.paciente||'—')+'</div>'+tag+'</div>'+
+      ln('Registrado por','<b>'+esc(r.por||'—')+'</b> · '+fmt(r.ts))+
+      ln('Devuelto a','<b>'+esc(r.empleado||'—')+'</b>'+(r.area?' · '+esc(r.area):''))+
+      ln('Error',esc(r.error||'—')+(r.detalle?' — '+esc(r.detalle):''))+
+      ln('Estado',est)+
+      ln('Última modificación','<b>'+esc(last.acc)+'</b> · '+esc(last.por||'—')+' · '+fmt(last.ts)+(last.det?' <span style="color:var(--muted)">('+esc(last.det)+')</span>':''))+
+      '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#4f5fd5">🕘 Ver historial completo ('+H.length+')</summary><div style="margin-top:8px">'+
+      H.slice().reverse().map(function(h){return '<div style="border-left:3px solid #4f5fd5;padding:2px 0 6px 10px;margin-bottom:4px"><div style="font-size:12px"><b>'+esc(h.acc)+'</b> · '+esc(h.por||'—')+' <span style="color:var(--muted)">'+fmt(h.ts)+'</span></div>'+(h.det?'<div style="font-size:11px;color:var(--muted)">'+esc(h.det)+'</div>':'')+'</div>';}).join('')+
+      '</div></details>'+
+      (an?'':'<div style="margin-top:8px"><button class="btn btn-secondary" style="font-size:12px;padding:5px 12px" onclick="moeQkGo(\''+r.id+'\')">📍 Ver en la lista</button></div>')+
+      '</div>';
+  }).join('');
+};
+document.addEventListener('keydown',function(ev){
+  if(ev.key==='Escape'){moeX('moe-qk-bg');return;}
+  if(ev.key==='/'&&window._currentPage==='monitoreo-emergencia'){var a=document.activeElement,t=a&&a.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT'||(a&&a.isContentEditable))return;ev.preventDefault();moeQkOpen();}
+});
 
 /* Historial de cambios / restaurar */
 window.moeHist=function(id){

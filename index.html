@@ -42033,7 +42033,7 @@ window.moeRender=function(){
     '</tbody></table>':'<div class="moe-empty">No hay expedientes devueltos en este período.</div>';
 
   $('moe-areas').innerHTML=hbars(areas,'blue');
-  $('moe-errores').innerHTML=hbars(group(per,function(r){return r.error;},function(r){return r.error;}),'amber');
+  $('moe-errores').innerHTML=hbars(group(errRows(per),function(r){return r.error;},function(r){return r.error;}),'amber');
   renderTrend(all,cur);
 
   /* Listado */
@@ -42051,9 +42051,9 @@ window.moeRender=function(){
     '<table class="moe-tbl"><thead><tr><th class="c0"><input type="checkbox" class="moe-chk" title="Seleccionar todos" '+(allSel?'checked ':'')+'onchange="moeSelAll(this.checked)"></th><th>Fecha</th><th>Paciente</th><th>N.º orden</th><th>Error</th><th>Devuelto a</th><th>Estado</th><th style="text-align:center">Recibida</th><th></th></tr></thead><tbody>'+
     lst.map(function(r){
       var ok=r.estado==='corregido';
-      if(r.anulado)return '<tr style="opacity:.7"><td class="c0"></td><td style="white-space:nowrap">'+fmt(r.ts)+'</td><td><s>'+esc(r.paciente)+'</s></td><td><s>'+esc(r.orden)+'</s></td><td>'+esc(r.error)+'</td><td>'+esc(r.empleado)+'<div style="font-size:11px;color:var(--muted)">'+esc(r.area)+'</div></td><td colspan="2"><span class="moe-tag dev">🚫 Anulado</span><div style="font-size:11px;color:var(--muted)">'+esc(r.anulado.por||'')+' · '+esc(r.anulado.motivo||'')+'</div></td><td style="white-space:nowrap"><button class="moe-ico" title="Historial" onclick="moeHist(\''+r.id+'\')">🕘</button>'+(canDelete()?'<button class="moe-ico" title="Restaurar" onclick="moeRestore(\''+r.id+'\')">↩</button>':'')+'</td></tr>';
+      if(r.anulado)return '<tr style="opacity:.7"><td class="c0"></td><td style="white-space:nowrap">'+fmt(r.ts)+'</td><td><s>'+esc(r.paciente)+'</s></td><td><s>'+esc(r.orden)+'</s></td><td>'+errHtml(r)+'</td><td>'+esc(r.empleado)+'<div style="font-size:11px;color:var(--muted)">'+esc(r.area)+'</div></td><td colspan="2"><span class="moe-tag dev">🚫 Anulado</span><div style="font-size:11px;color:var(--muted)">'+esc(r.anulado.por||'')+' · '+esc(r.anulado.motivo||'')+'</div></td><td style="white-space:nowrap"><button class="moe-ico" title="Historial" onclick="moeHist(\''+r.id+'\')">🕘</button>'+(canDelete()?'<button class="moe-ico" title="Restaurar" onclick="moeRestore(\''+r.id+'\')">↩</button>':'')+'</td></tr>';
       return '<tr id="moe-row-'+r.id+'" class="'+(sel[r.id]?'sel':'')+'"><td class="c0"><input type="checkbox" class="moe-chk" '+(sel[r.id]?'checked ':'')+'onchange="moeSelOne(\''+r.id+'\',this.checked)"></td><td style="white-space:nowrap">'+fmt(r.ts)+'<div style="font-size:11px;color:var(--muted)">'+esc(r.por||'')+'</div></td><td><b>'+esc(r.paciente)+'</b></td><td>'+esc(r.orden)+'</td>'+
-        '<td>'+esc(r.error)+gravTag(r)+(r.detalle?'<div style="font-size:11px;color:var(--muted)">'+esc(r.detalle)+'</div>':'')+'</td>'+
+        '<td>'+errHtml(r)+gravTag(r)+(r.detalle?'<div style="font-size:11px;color:var(--muted)">'+esc(r.detalle)+'</div>':'')+'</td>'+
         '<td><span class="moe-tag dev">↩ '+esc(r.empleado)+'</span><div style="font-size:11px;color:var(--muted);margin-top:2px">Área: '+esc(r.area)+'</div></td>'+
         '<td>'+(ok?'<span class="moe-tag ok">✔ Corregido</span><div style="font-size:11px;color:var(--muted)">'+(r.corrTs?fmt(r.corrTs):'')+'</div>':'<span class="moe-tag dev">En corrección</span>'+ovdTag(r)+'')+'</td>'+
         '<td class="n"><label title="Marcar como recibida / corregida" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" class="moe-chk" '+(ok?'checked ':'')+'onchange="moeToggle(\''+r.id+'\')"> '+(ok?'Sí':'No')+'</label></td><td style="white-space:nowrap"><button class="moe-ico" title="Historial de cambios" onclick="moeHist(\''+r.id+'\')">🕘</button><button class="moe-ico" title="Imprimir comprobante" onclick="moePrint([\''+r.id+'\'])">🖨️</button><button class="moe-ico" title="'+(ok?'Reabrir':'Marcar como corregido')+'" onclick="moeToggle(\''+r.id+'\')">'+(ok?'↩':'✔')+'</button><button class="moe-ico" title="Editar" onclick="moeOpen(\''+r.id+'\')">✏️</button>'+(canDelete()?'<button class="moe-ico" title="Anular (queda en el historial)" onclick="moeDel(\''+r.id+'\')">🚫</button>':'')+'</td></tr>';
@@ -42189,9 +42189,11 @@ function ensureModal(){
   var h='<div class="moe-bg" id="moe-bg"><div class="moe-dlg">'+
   '<div class="moe-dlg-h"><h3 id="moe-dlg-t">🚨 Registrar error de emergencia</h3><button onclick="moeClose()" aria-label="Cerrar">×</button></div>'+
   '<div class="moe-dlg-b">'+
-   '<div class="moe-f"><label>Nombre del paciente *</label><input id="moe-f-pac" type="text" autocomplete="off" placeholder="Nombre completo"></div>'+
-   '<div class="moe-f"><label>N.º de orden *</label><input id="moe-f-ord" type="text" autocomplete="off" placeholder="Ej. 123456"></div>'+
-   '<div class="moe-f full"><label>Error por el cual se devuelve * <a class="moe-lnk" onclick="moeCatOpen()">⚙️ administrar lista</a></label><select id="moe-f-errsel" onchange="moeErrChange()"></select><input id="moe-f-err" type="text" autocomplete="off" placeholder="Escriba el error" style="display:none;margin-top:6px"><label id="moe-f-errsv" class="moe-printopt" style="display:none;margin:6px 0 0;font-size:12px"><input type="checkbox" id="moe-f-errsave"> Guardar como error predeterminado</label></div>'+
+   '<div class="moe-f"><label>N.º de orden *</label><input id="moe-f-ord" type="text" autocomplete="off" placeholder="Ej. 123456" oninput="moeDupCheck()" onchange="moeDupCheck(true)"></div>'+
+   '<div class="moe-f"><label>Nombre del paciente *</label><input id="moe-f-pac" type="text" list="moe-dl-pac" autocomplete="off" placeholder="Nombre completo" oninput="moeDupCheck()" onchange="moeDupCheck()"></div>'+
+   '<div class="moe-f full" id="moe-dup" style="display:none;border:1px solid rgba(245,158,11,.55);background:rgba(245,158,11,.12);border-radius:8px;padding:10px 12px"></div>'+
+   '<div class="moe-f full"><label>Error(es) por el cual se devuelve * <a class="moe-lnk" onclick="moeCatOpen()">⚙️ administrar lista</a></label><select id="moe-f-errsel" onchange="moeErrChange()"></select><input id="moe-f-err" type="text" autocomplete="off" placeholder="Escriba el error" style="display:none;margin-top:6px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();moeErrAdd();}"><label id="moe-f-errsv" class="moe-printopt" style="display:none;margin:6px 0 0;font-size:12px"><input type="checkbox" id="moe-f-errsave"> Guardar como error predeterminado</label>'+
+   '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn btn-secondary" style="font-size:12px;padding:6px 12px" onclick="moeErrAdd()">➕ Agregar este error</button><span style="font-size:11px;color:var(--muted)">Puedes agregar más de un error a la misma devolución</span></div><div id="moe-f-errlist" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></div>'+
    '<div class="moe-f full"><label>Detalle (opcional)</label><textarea id="moe-f-det" rows="2" placeholder="Observación adicional"></textarea></div>'+
    '<div class="moe-f"><label>Causa probable</label><select id="moe-f-causa"><option value="">— Sin definir —</option>'+CAUSAS.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select></div>'+
    '<div class="moe-f"><label>Gravedad</label><select id="moe-f-grav">'+GRAV.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select></div>'+
@@ -42202,7 +42204,7 @@ function ensureModal(){
   '</div>'+
   '<div class="moe-dlg-f"><label class="moe-printopt" title="Al guardar se abrirá la impresión del comprobante"><input type="checkbox" id="moe-f-print"> 🖨️ Imprimir comprobante al guardar</label><button class="btn btn-secondary" onclick="moeClose()">Cancelar</button><button class="moe-btn-err" onclick="moeSave()">💾 Guardar devolución</button></div>'+
     '<datalist id="moe-dl-area">'+AREAS.map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist>'+
-  '<datalist id="moe-dl-emp"></datalist></div></div>';
+  '<datalist id="moe-dl-emp"></datalist><datalist id="moe-dl-pac"></datalist></div></div>';
   document.body.insertAdjacentHTML('beforeend',h);
   moeSS($('moe-f-errsel'));moeSS($('moe-f-empsel'));
   $('moe-bg').addEventListener('mousedown',function(ev){if(ev.target===this)moeClose();});
@@ -42238,14 +42240,73 @@ function openForm(id){
   var r=id?load().filter(function(x){return x.id===id;})[0]:null;
   $('moe-dlg-t').textContent=r?'✏️ Editar devolución':'🚨 Registrar error de emergencia';
   $('moe-f-pac').value=r?r.paciente:'';$('moe-f-ord').value=r?r.orden:'';
-  moeErrSet(r?r.error:'');$('moe-f-det').value=r?(r.detalle||''):'';$('moe-f-causa').value=r?(r.causa||''):'';$('moe-f-grav').value=r?(r.gravedad||'Moderada'):'Moderada';
+  errsLoad(r);$('moe-f-det').value=r?(r.detalle||''):'';$('moe-f-causa').value=r?(r.causa||''):'';$('moe-f-grav').value=r?(r.gravedad||'Moderada'):'Moderada';
   $('moe-f-area').value=r?r.area:'';$('moe-f-emp').value='';
   $('moe-f-fecha').value=localDT(r?new Date(r.ts):new Date());
-  moeFillEmps(r?r.empleado:'');moePrev();
+  moeFillEmps(r?r.empleado:'');moePrev();moeFillPacList();moeDupCheck();
   var pc=$('moe-f-print');if(pc){var pv='1';try{pv=localStorage.getItem(PKEY);if(pv===null)pv='1';}catch(e){}pc.checked=(pv==='1');}
   $('moe-bg').classList.add('open');
-  setTimeout(function(){$('moe-f-pac').focus();},60);
+  setTimeout(function(){$('moe-f-ord').focus();},60);
 }
+/* ── Memoria del formulario: órdenes y pacientes ya devueltos ── */
+function ordKey(s){return String(s||'').replace(/\s+/g,'').toLowerCase();}
+function byDateDesc(a,b){return new Date(b.ts)-new Date(a.ts);}
+function prevByOrder(ord){var k=ordKey(ord);if(!k)return [];return load().filter(function(r){return r.id!==editId&&ordKey(r.orden)===k;}).sort(byDateDesc);}
+function prevByPac(pac){var k=norm(pac);if(!k)return [];return load().filter(function(r){return r.id!==editId&&norm(r.paciente)===k;}).sort(byDateDesc);}
+window.moeFillPacList=function(){
+  var dl=$('moe-dl-pac');if(!dl)return;var seen={},out=[];
+  load().slice().sort(byDateDesc).forEach(function(r){var k=norm(r.paciente);if(!k||seen[k])return;seen[k]=1;out.push(r.paciente);});
+  dl.innerHTML=out.slice(0,400).map(function(n){return '<option value="'+esc(n)+'">';}).join('');
+};
+window.moeDupCheck=function(fill){
+  var box=$('moe-dup');if(!box)return;
+  var ord=val('moe-f-ord').trim(),pac=val('moe-f-pac').trim();
+  var byO=prevByOrder(ord);
+  /* al terminar de escribir la orden (Enter / salir del campo): si coincide, recuerda el nombre del paciente */
+  if(fill===true&&byO.length&&!pac){$('moe-f-pac').value=byO[0].paciente;pac=byO[0].paciente;}
+  var ids={};byO.forEach(function(r){ids[r.id]=1;});
+  var byP=prevByPac(pac).filter(function(r){return !ids[r.id];});
+  function item(r){
+    var an=!!r.anulado,ok=r.estado==='corregido',st=an?'🚫 Anulada':ok?'✔ Corregido':'En corrección';
+    return '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid rgba(245,158,11,.35);padding:6px 0;font-size:12px"><div style="min-width:0"><b>Orden '+esc(r.orden)+'</b> · '+esc(r.paciente)+' · '+fmt(r.ts)+'<br><span style="color:var(--muted)">'+esc(r.error||'—')+' → '+esc(r.empleado||'—')+(r.area?' ('+esc(r.area)+')':'')+' · '+st+' · registró '+esc(r.por||'—')+'</span></div>'+(an?'':'<button type="button" class="btn btn-secondary" style="font-size:11px;padding:4px 9px;white-space:nowrap" onclick="moeDupUse(\''+r.id+'\')">↺ Usar estos datos</button>')+'</div>';
+  }
+  function grp(a){var s=a.slice(0,4).map(item).join('');if(a.length>4)s+='<div style="font-size:11px;color:var(--muted);padding-top:4px">+'+(a.length-4)+' más · usa la 🔍 búsqueda rápida para verlas todas</div>';return s;}
+  var H='';
+  if(byO.length)H+='<div style="font-weight:800;font-size:13px;color:#b45309">⚠️ Esta orden YA se devolvió anteriormente ('+byO.length+(byO.length>1?' veces':' vez')+')</div>'+grp(byO);
+  if(byP.length)H+=(H?'<div style="height:8px"></div>':'')+'<div style="font-weight:800;font-size:13px">ℹ️ Este paciente tiene '+byP.length+(byP.length>1?' devoluciones anteriores':' devolución anterior')+'</div>'+grp(byP);
+  box.innerHTML=H;box.style.display=H?'':'none';
+};
+window.moeDupUse=function(id){
+  var r=load().filter(function(x){return x.id===id;})[0];if(!r)return;
+  if(!val('moe-f-ord').trim())$('moe-f-ord').value=r.orden||'';
+  $('moe-f-pac').value=r.paciente||'';
+  errs=errsOf(r).slice();moeErrFill('');errRender();$('moe-f-area').value=r.area||'';moeFillEmps(r.empleado||'');moePrev();moeDupCheck();
+  toast('↺ Datos cargados de la devolución anterior. Revísalos y guarda.','yellow');
+};
+/* ── Varios errores en una misma devolución ── */
+var errs=[];
+function errsOf(r){return (r.errores&&r.errores.length)?r.errores:(r.error?[r.error]:[]);}
+function errRows(a){var o=[];a.forEach(function(r){var e=errsOf(r);if(!e.length)e=['(sin especificar)'];e.forEach(function(x){o.push({error:x});});});return o;}
+function errHtml(r){var e=errsOf(r);if(e.length<2)return esc(e[0]||r.error||'');return e.map(function(x){return '• '+esc(x);}).join('<br>');}
+function errRender(){
+  var b=$('moe-f-errlist');if(!b)return;
+  b.innerHTML=errs.map(function(x,i){return '<span class="moe-tag dev" style="font-size:12px;padding:4px 10px">'+esc(x)+' <a onclick="moeErrDel('+i+')" title="Quitar" style="cursor:pointer;margin-left:6px;font-weight:900">✕</a></span>';}).join('');
+}
+function errsLoad(r){
+  errs=r?errsOf(r).slice():[];
+  moeErrFill('');if($('moe-f-err'))$('moe-f-err').value='';var sv=$('moe-f-errsave');if(sv)sv.checked=false;moeErrChange();errRender();
+}
+/* pasa lo que esté elegido/escrito en la lista de errores y lo agrega a la devolución */
+function errAddPending(){
+  var v=errGet();if(!v)return false;
+  var sv=$('moe-f-errsave'),s=$('moe-f-errsel');
+  if(sv&&sv.checked&&s&&s.value==='__otro'){var LE=getErr();if(!LE.filter(function(x){return norm(x)===norm(v);}).length){LE.push(v);setErr(LE);}}
+  if(!errs.some(function(x){return norm(x)===norm(v);}))errs.push(v);
+  moeErrFill('');$('moe-f-err').value='';if(sv)sv.checked=false;moeErrChange();errRender();
+  return true;
+}
+window.moeErrAdd=function(){if(!errAddPending())toast('⚠️ Seleccione o escriba un error para agregarlo','yellow');};
+window.moeErrDel=function(i){errs.splice(i,1);errRender();};
 function recDesc(r){return 'Orden '+r.orden+' · '+r.paciente+' — '+r.error;}
 window.moeOpen=function(id){
   if(!id){openForm();return;}
@@ -42254,10 +42315,11 @@ window.moeOpen=function(id){
 };
 window.moeClose=function(){var b=$('moe-bg');if(b)b.classList.remove('open');editId=null;};
 window.moeSave=function(){
-  var pac=val('moe-f-pac').trim(),ord=val('moe-f-ord').trim(),err=errGet(),det=val('moe-f-det').trim(),
+  var pac=val('moe-f-pac').trim(),ord=val('moe-f-ord').trim(),err=(errAddPending(),errs.join(' + ')),det=val('moe-f-det').trim(),
       area=val('moe-f-area').trim(),emp=empGet(),f=val('moe-f-fecha'),causa=val('moe-f-causa'),grav=val('moe-f-grav');
   var miss=[];if(!pac)miss.push('nombre del paciente');if(!ord)miss.push('número de orden');if(!err)miss.push('error');if(!area)miss.push('área');if(!emp)miss.push('empleado');
   if(miss.length){toast('⚠️ Falta: '+miss.join(', '),'yellow');return;}
+  if(!editId){var dd=prevByOrder(ord).filter(function(x){return !x.anulado;});if(dd.length&&!confirm('⚠️ La orden '+ord+' ya fue devuelta anteriormente ('+dd.length+(dd.length>1?' veces':' vez')+').\n\n¿Registrar otra devolución de la misma orden?'))return;}
   var ce=getEmps().filter(function(c){return norm(c.n)===norm(emp);})[0];
   if(ce){emp=ce.n;}else{var EL=getEmps();EL.push({n:emp,a:area,t:''});jset(EMKEY,EL);}
   var svc=$('moe-f-errsave');
@@ -42267,11 +42329,11 @@ window.moeSave=function(){
   try{localStorage.setItem(PKEY,doPrint?'1':'0');}catch(e){}
   if(editId){
     all.forEach(function(r){if(r.id===editId){var ch=[];[['paciente',pac],['orden',ord],['error',err],['detalle',det],['area',area],['empleado',emp],['causa',causa],['gravedad',grav]].forEach(function(p){if((r[p[0]]||'')!==p[1])ch.push(p[0]+': "'+(r[p[0]]||'—')+'" → "'+(p[1]||'—')+'"');});if(new Date(r.ts).toISOString()!==ts)ch.push('fecha/hora');
-      r.paciente=pac;r.orden=ord;r.error=err;r.detalle=det;r.area=area;r.empleado=emp;r.ts=ts;r.causa=causa;r.gravedad=grav;hpush(r,'Editó',ch.join('; ')||'sin cambios');}});
+      r.paciente=pac;r.orden=ord;r.error=err;r.errores=errs.slice();r.detalle=det;r.area=area;r.empleado=emp;r.ts=ts;r.causa=causa;r.gravedad=grav;hpush(r,'Editó',ch.join('; ')||'sin cambios');}});
     audit('MONITOREO EMERGENCIA','Editó devolución orden '+ord);
   }else{
     savedId='moe_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    all.push({id:savedId,ts:ts,paciente:pac,orden:ord,error:err,detalle:det,area:area,empleado:emp,causa:causa,gravedad:grav,estado:'pendiente',por:who(),hist:[{ts:new Date().toISOString(),por:who(),acc:'Registró',det:err+' → '+emp}]});
+    all.push({id:savedId,ts:ts,paciente:pac,orden:ord,error:err,errores:errs.slice(),detalle:det,area:area,empleado:emp,causa:causa,gravedad:grav,estado:'pendiente',por:who(),hist:[{ts:new Date().toISOString(),por:who(),acc:'Registró',det:err+' → '+emp}]});
     audit('MONITOREO EMERGENCIA','Devolvió orden '+ord+' a '+emp+' ('+area+') — '+err);
   }
   if(!save(all)){toast('❌ No se pudo guardar','red');return;}
@@ -42379,7 +42441,7 @@ window.moePrint=function(ids){
   var n=rows.length,corr=rows.filter(function(r){return r.estado==='corregido';}).length,pend=n-corr;
   var tr=rows.map(function(r){
     var ok=r.estado==='corregido';
-    return '<tr><td class="dt">'+fmtD(r.ts)+'</td><td class="b">'+esc(r.orden)+'</td><td class="b">'+esc(r.paciente)+'</td><td>'+esc(r.error)+(r.detalle?'<div class="det">'+esc(r.detalle)+'</div>':'')+'</td><td class="b">'+esc(r.empleado)+'</td></tr>';
+    return '<tr><td class="dt">'+fmtD(r.ts)+'</td><td class="b">'+esc(r.orden)+'</td><td class="b">'+esc(r.paciente)+'</td><td>'+errHtml(r)+(r.detalle?'<div class="det">'+esc(r.detalle)+'</div>':'')+'</td><td class="b">'+esc(r.empleado)+'</td></tr>';
   }).join('');
   var pages='<section class="pg"><div class="hd"><div class="lbl">ERROR A CORREGIR POR '+esc(areas.join(' / ').toUpperCase())+'</div><div class="ttl">'+emps.map(esc).join(' &nbsp;|&nbsp; ')+'</div></div>'+
     '<div class="meta"><div><b>EEMonitoreo — Errores Internos</b><br><span>Emergencias seleccionadas para entregar · '+n+' seleccionadas</span></div><div class="r">Impreso: '+nowS+'<br>Total: <b>'+n+'</b> registros</div></div>'+
@@ -42596,8 +42658,8 @@ function stCalc(){
     var g=G[k]=G[k]||{n:lab,area:r.area,tot:0,ok:0,pe:0,last:0,E:{},recs:[],hs:0,hn:0};
     g.recs.push(r);g.tot++;if(r.estado==='corregido'&&r.corrTs){var hh=(new Date(r.corrTs)-new Date(r.ts))/36e5;if(hh>=0){g.hs+=hh;g.hn++;}}if(r.estado==='corregido')g.ok++;else g.pe++;
     var t=new Date(r.ts).getTime();if(t>=g.last){g.last=t;g.area=r.area;}
-    var ek=norm(r.error)||'sin especificar',en=r.error||'(sin especificar)';
-    (g.E[ek]=g.E[ek]||{n:en,c:0}).c++;(EA[ek]=EA[ek]||{n:en,c:0}).c++;
+    var el=errsOf(r);if(!el.length)el=['(sin especificar)'];
+    el.forEach(function(en){var ek=norm(en)||'sin especificar';(g.E[ek]=g.E[ek]||{n:en,c:0}).c++;(EA[ek]=EA[ek]||{n:en,c:0}).c++;});
   });
   function srt(o){return Object.keys(o).map(function(x){return o[x];}).sort(function(x,y){return y.c-x.c||x.n.localeCompare(y.n,'es');});}
   var list=Object.keys(G).map(function(k){var g=G[k];g.errs=srt(g.E);g.avgH=g.hn?g.hs/g.hn:null;g.recs.sort(function(x,y){return new Date(y.ts)-new Date(x.ts);});return g;}).sort(function(x,y){return y.tot-x.tot||x.n.localeCompare(y.n,'es');});
@@ -42617,7 +42679,7 @@ function stBody(D,pr){
     D.errs.map(function(e,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(e.n)+'</td><td class="c"><b>'+e.c+'</b></td><td class="c">'+pcn(e.c,D.tot)+'</td></tr>';}).join('')+'</tbody></table>';
   if(D.mode==='det')h+='<h4 class="sth">Detalle de errores por '+nm+' (paciente, orden y datos de cada error)</h4>'+D.list.map(function(g){
     return '<div class="stb"><div class="stbh">'+esc(g.n)+(isA?'':' <span>· '+esc(g.area)+'</span>')+'<em>'+g.tot+' error(es)</em></div><table class="stt stl"><thead><tr><th>Fecha</th><th>N.º orden</th><th>Paciente</th><th>Error</th><th>Área</th><th>Empleado</th><th>Estado</th><th>Registrado por</th></tr></thead><tbody>'+
-      g.recs.map(function(r){var ok=r.estado==='corregido';return '<tr><td style="white-space:nowrap">'+fmt(r.ts)+'</td><td><b>'+esc(r.orden)+'</b></td><td><b>'+esc(r.paciente)+'</b></td><td>'+esc(r.error)+(r.detalle?'<div class="stdt">'+esc(r.detalle)+'</div>':'')+'</td><td>'+esc(r.area)+'</td><td>'+esc(r.empleado)+'</td><td>'+(ok?'✔ Corregido'+(r.corrTs?'<div class="stdt">'+fmt(r.corrTs)+'</div>':''):'✎ En corrección')+'</td><td>'+esc(r.por||'')+'</td></tr>';}).join('')+'</tbody></table></div>';}).join('');
+      g.recs.map(function(r){var ok=r.estado==='corregido';return '<tr><td style="white-space:nowrap">'+fmt(r.ts)+'</td><td><b>'+esc(r.orden)+'</b></td><td><b>'+esc(r.paciente)+'</b></td><td>'+errHtml(r)+(r.detalle?'<div class="stdt">'+esc(r.detalle)+'</div>':'')+'</td><td>'+esc(r.area)+'</td><td>'+esc(r.empleado)+'</td><td>'+(ok?'✔ Corregido'+(r.corrTs?'<div class="stdt">'+fmt(r.corrTs)+'</div>':''):'✎ En corrección')+'</td><td>'+esc(r.por||'')+'</td></tr>';}).join('')+'</tbody></table></div>';}).join('');
   return h;
 }
 window.moeStRender=function(){
@@ -42676,7 +42738,7 @@ function tipFor(e){
   if(k.indexOf('duplic')>=0)return 'Comprueba que la orden no esté registrada previamente.';
   return 'Pon especial atención a "'+e+'" y verifícalo antes de continuar con el proceso.';
 }
-function groupErr(rows){var m={};rows.forEach(function(r){var k=norm(r.error)||'x';(m[k]=m[k]||{n:r.error||'(sin especificar)',c:0}).c++;});return Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return b.c-a.c;});}
+function groupErr(rows){var m={};rows.forEach(function(r){var el=errsOf(r);if(!el.length)el=['(sin especificar)'];el.forEach(function(en){var k=norm(en)||'x';(m[k]=m[k]||{n:en,c:0}).c++;});});return Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return b.c-a.c;});}
 function buildMsg(emp,inclDet,inclHist){
   var rows=(lastD?lastD.rows:[]).filter(function(r){return norm(r.empleado)===norm(emp);}).sort(function(a,b){return new Date(b.ts)-new Date(a.ts);});
   var n=rows.length,ok=rows.filter(function(r){return r.estado==='corregido';}).length,pe=n-ok,errs=groupErr(rows);
@@ -42809,7 +42871,7 @@ function renderAlerts(){
   }
   var m={},ar={};
   all.forEach(function(r){var d=now-new Date(r.ts);
-    if(d<=30*864e5){var k=norm(r.empleado)+'|'+norm(r.error),o=m[k]=m[k]||{e:r.empleado,x:r.error,c:0,id:r.id,ts:0};o.c++;if(new Date(r.ts)>=o.ts){o.ts=+new Date(r.ts);o.id=r.id;}}
+    if(d<=30*864e5){(errsOf(r).length?errsOf(r):[r.error||'']).forEach(function(en){var k=norm(r.empleado)+'|'+norm(en),o=m[k]=m[k]||{e:r.empleado,x:en,c:0,id:r.id,ts:0};o.c++;if(new Date(r.ts)>=o.ts){o.ts=+new Date(r.ts);o.id=r.id;}});}
     if(d<=7*864e5){var q=norm(r.area);(ar[q]=ar[q]||{n:r.area,c:0}).c++;}});
   var re=Object.keys(m).map(function(k){return m[k];}).filter(function(x){return x.c>=c.reinc;}).sort(function(a,b){return b.c-a.c;}).slice(0,5);
   if(re.length){n+=re.length;H.push('<div class="moe-alert-h2">🔁 Errores que se repiten (últimos 30 días)</div>');re.forEach(function(x){H.push('<div class="it"><span><b>'+esc(x.e)+'</b> repitió «'+esc(x.x)+'» <b>'+x.c+'</b> veces</span><a class="moe-alink" onclick="moeGoto(\''+x.id+'\')">Ver el último →</a></div>');});}
@@ -42864,7 +42926,7 @@ window.moeQkRender=function(){
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="font-size:15px"><b>Orden '+esc(r.orden||'—')+'</b> · '+esc(r.paciente||'—')+'</div>'+tag+'</div>'+
       ln('Registrado por','<b>'+esc(r.por||'—')+'</b> · '+fmt(r.ts))+
       ln('Devuelto a','<b>'+esc(r.empleado||'—')+'</b>'+(r.area?' · '+esc(r.area):''))+
-      ln('Error',esc(r.error||'—')+(r.detalle?' — '+esc(r.detalle):''))+
+      ln('Error',(errHtml(r)||'—')+(r.detalle?' — '+esc(r.detalle):''))+
       ln('Estado',est)+
       ln('Última modificación','<b>'+esc(last.acc)+'</b> · '+esc(last.por||'—')+' · '+fmt(last.ts)+(last.det?' <span style="color:var(--muted)">('+esc(last.det)+')</span>':''))+
       '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#4f5fd5">🕘 Ver historial completo ('+H.length+')</summary><div style="margin-top:8px">'+

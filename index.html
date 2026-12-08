@@ -2477,6 +2477,15 @@ table td:first-child div:first-child { font-weight: 700 !important; }
 }
 
 </style>
+<script>
+/* Busqueda de doctores: sin tildes, sin importar mayusculas, y cada palabra puede estar en cualquier campo
+   (nombre, especialidad, categoria, departamento, consultorio...). Cada fila es una especialidad del medico. */
+window.normQ = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+window.docMatchQ = function (d, q) {
+  var h = window.normQ([d.name, d.especialidad, d.categoria, d.departamento, d.secretaria, d.celular, d.telefono, d.consultorio, d.piso, d.comentario].join(" "));
+  return window.normQ(q).split(/\s+/).filter(Boolean).every(function (w) { return h.indexOf(w) >= 0; });
+};
+</script>
 </head>
 <body>
 <!-- ═══════════════════════════════════════════════════════════════════
@@ -4330,7 +4339,7 @@ body.ui #bar{opacity:1;pointer-events:auto}
     return [];
   }
 
-  function dkey(d){ return String(d.n||'').replace(/\s+/g,' ').trim().toUpperCase(); }
+  function dkey(d){ return [d.n,d.e,d.c,d.t,d.s].map(function(x){ return String(x||'').replace(/\s+/g,' ').trim().toUpperCase(); }).join('|'); }
   function saveHidden(){ try{ localStorage.setItem('cmm_proj_hidden', JSON.stringify(Object.keys(state.hidden))); }catch(e){} }
   function loadHidden(){ try{ (JSON.parse(localStorage.getItem('cmm_proj_hidden')||'[]')).forEach(function(k){ state.hidden[k]=1; }); }catch(e){} }
   try{ localStorage.removeItem('cmm_proj_hidden'); }catch(e){}
@@ -20597,7 +20606,7 @@ function renderDoctors() {
   let docs = store.doctors.filter(d => {
     if (store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
     if (espFilter && (d.especialidad||'').toUpperCase() !== espFilter.toUpperCase()) return false;
-    if (q && !d.name.toLowerCase().includes(q) && !(d.especialidad||'').toLowerCase().includes(q) && !(d.secretaria||'').toLowerCase().includes(q) && !(d.celular||'').toLowerCase().includes(q) && !(d.consultorio||'').toLowerCase().includes(q) && !(d.categoria||'').toLowerCase().includes(q) && !(d.comentario||'').toLowerCase().includes(q)) return false;
+    if (q && !window.docMatchQ(d, q)) return false;
     return true;
   });
   const el = document.getElementById('doctors-table-body');
@@ -24786,7 +24795,7 @@ function getProyeccionData() {
     if (!projHasCons(d.consultorio)) return false;   // sin consultorio en el Sheet → no se proyecta
     if (store.filterModule && store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
     if (espFilter && (d.especialidad||'').toUpperCase() !== espFilter.toUpperCase()) return false;
-    if (q && !d.name.toLowerCase().includes(q) && !(d.especialidad||'').toLowerCase().includes(q) && !(d.secretaria||'').toLowerCase().includes(q) && !(d.celular||'').toLowerCase().includes(q) && !(d.consultorio||'').toLowerCase().includes(q) && !(d.categoria||'').toLowerCase().includes(q) && !(d.comentario||'').toLowerCase().includes(q)) return false;
+    if (q && !window.docMatchQ(d, q)) return false;
     return true;
   });
   let titulo = 'Listado de médicos';
@@ -24843,7 +24852,7 @@ function waGetFiltered() {
     if (!d.name || !String(d.name).trim()) return false;
     if (store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
     if (espFilter && (d.especialidad || '').toUpperCase() !== espFilter.toUpperCase()) return false;
-    if (q && !d.name.toLowerCase().includes(q) && !(d.especialidad || '').toLowerCase().includes(q) && !(d.secretaria || '').toLowerCase().includes(q) && !(d.celular || '').toLowerCase().includes(q) && !(d.consultorio || '').toLowerCase().includes(q) && !(d.categoria || '').toLowerCase().includes(q) && !(d.comentario || '').toLowerCase().includes(q)) return false;
+    if (q && !window.docMatchQ(d, q)) return false;
     return true;
   });
 }

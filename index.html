@@ -42272,7 +42272,7 @@ window.moeDupCheck=function(fill){
   }
   function grp(a){var s=a.slice(0,4).map(item).join('');if(a.length>4)s+='<div style="font-size:11px;color:var(--muted);padding-top:4px">+'+(a.length-4)+' más · usa la 🔍 búsqueda rápida para verlas todas</div>';return s;}
   var H='';
-  if(byO.length){var _v=byO.filter(function(r){return !r.anulado;}),_u=_v[0],_t='';if(_u){_t=(_u.estado==='corregido')?'✔ Ya fue enviada a corregir antes y YA FUE CORREGIDA. Si guardas, se enviará a corregir OTRA VEZ.':'⏳ Ya fue enviada a corregir antes y TODAVÍA NO ha sido corregida (sigue en corrección).';}H+='<div style="font-weight:800;font-size:13px;color:#b45309">⚠️ Esta orden YA se devolvió anteriormente ('+byO.length+(byO.length>1?' veces':' vez')+')'+(_t?'<br><span style="font-weight:700">'+_t+'</span>':'')+'</div>'+grp(byO);}
+  if(byO.length){var _v=byO.filter(function(r){return !r.anulado;}),_u=_v[0],_t='';if(_u){_t=(_u.estado==='corregido')?'✔ Ya fue enviada a corregir antes y YA FUE CORREGIDA. Si agregas otro error, volverá a En corrección.':'⏳ Ya fue enviada a corregir antes y TODAVÍA NO ha sido corregida (sigue en corrección).';}H+='<div style="font-weight:800;font-size:13px;color:#b45309">⚠️ Esta orden YA se devolvió anteriormente ('+byO.length+(byO.length>1?' veces':' vez')+')'+(_t?'<br><span style="font-weight:700">'+_t+'</span><br><span style="font-weight:600;font-weight:600">No se creará otra igual. Si es OTRO error, elígelo arriba y pulsa «Asignar otro error».</span>':'')+'</div>'+grp(byO)+(_u?'<div style="padding-top:8px"><button type="button" class="btn btn-secondary" style="font-size:12px;padding:6px 12px" onclick="moeSave()">➕ Asignar otro error a esta orden</button></div>':'');}
   if(byP.length)H+=(H?'<div style="height:8px"></div>':'')+'<div style="font-weight:800;font-size:13px">ℹ️ Este paciente tiene '+byP.length+(byP.length>1?' devoluciones anteriores':' devolución anterior')+'</div>'+grp(byP);
   box.innerHTML=H;box.style.display=H?'':'none';
 };
@@ -42317,9 +42317,20 @@ window.moeClose=function(){var b=$('moe-bg');if(b)b.classList.remove('open');edi
 window.moeSave=function(){
   var pac=val('moe-f-pac').trim(),ord=val('moe-f-ord').trim(),err=(errAddPending(),errs.join(' + ')),det=val('moe-f-det').trim(),
       area=val('moe-f-area').trim(),emp=empGet(),f=val('moe-f-fecha'),causa=val('moe-f-causa'),grav=val('moe-f-grav');
-  var miss=[];if(!pac)miss.push('nombre del paciente');if(!ord)miss.push('número de orden');if(!err)miss.push('error');if(!area)miss.push('área');if(!emp)miss.push('empleado');
+  if(!editId&&ord&&err){var dd=prevByOrder(ord).filter(function(x){return !x.anulado;});
+  if(dd.length){var ex=dd[0],exE=errsOf(ex),nuevos=errs.filter(function(e){return !exE.some(function(x){return norm(x)===norm(e);});});
+    var est=(ex.estado==='corregido')?'YA FUE CORREGIDA'+(ex.corrTs?' el '+fmt(ex.corrTs):''):'TODAVÍA ESTÁ EN CORRECCIÓN (aún no corregida)';
+    if(!nuevos.length){alert('⚠️ La orden '+ord+' ya está registrada con ese mismo error ('+exE.join(' + ')+').\n\nEstado: '+est+'.\n\nNo se duplica.');return;}
+    if(!confirm('⚠️ La orden '+ord+' ya fue enviada a corregir ('+fmt(ex.ts)+' → '+(ex.empleado||'—')+').\nError(es) actual(es): '+exE.join(' + ')+'\nEstado: '+est+'.\n\n¿Asignar el otro error ('+nuevos.join(' + ')+') a esta misma devolución, sin duplicar la orden?'+(ex.estado==='corregido'?'\n(Volverá a quedar En corrección)':'')))return;
+    var A=load();A.forEach(function(r){if(r.id!==ex.id)return;r.errores=exE.concat(nuevos);r.error=r.errores.join(' + ');
+      if(det)r.detalle=(r.detalle?r.detalle+' | ':'')+det;
+      if(r.estado==='corregido'){r.estado='pendiente';r.corrTs=null;}
+      hpush(r,'Asignó otro error',nuevos.join(' + '));});
+    if(!save(A)){toast('❌ No se pudo guardar','red');return;}
+    audit('MONITOREO EMERGENCIA','Asignó otro error a orden '+ord+': '+nuevos.join(' + '));
+    moeClose();moeRender();toast('✅ Otro error asignado a la orden '+ord+' (sin duplicar)');return;}}
+var miss=[];if(!pac)miss.push('nombre del paciente');if(!ord)miss.push('número de orden');if(!err)miss.push('error');if(!area)miss.push('área');if(!emp)miss.push('empleado');
   if(miss.length){toast('⚠️ Falta: '+miss.join(', '),'yellow');return;}
-  if(!editId){var dd=prevByOrder(ord).filter(function(x){return !x.anulado;});if(dd.length){var _ul=dd[0],_est=(_ul.estado==='corregido')?'Esa devolución YA FUE CORREGIDA'+(_ul.corrTs?' el '+fmt(_ul.corrTs):'')+'.':'Esa devolución TODAVÍA ESTÁ EN CORRECCIÓN (aún no ha sido corregida).';if(!confirm('⚠️ La orden '+ord+' ya fue enviada a corregir anteriormente ('+dd.length+(dd.length>1?' veces':' vez')+').\n\n'+_est+'\n\n¿Quieres enviarla a corregir OTRA VEZ?'))return;}}
   var ce=getEmps().filter(function(c){return norm(c.n)===norm(emp);})[0];
   if(ce){emp=ce.n;}else{var EL=getEmps();EL.push({n:emp,a:area,t:''});jset(EMKEY,EL);}
   var svc=$('moe-f-errsave');

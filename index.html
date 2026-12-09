@@ -14495,6 +14495,8 @@ Sigue estas reglas:
     <button class="moe-navb" data-v="rank" onclick="moeView('rank')">👤 ¿A quién se devuelven más?</button>
     <button class="moe-navb" data-v="areas" onclick="moeView('areas')">🏢 Por área</button>
     <button class="moe-navb" data-v="errores" onclick="moeView('errores')">⚠️ Errores frecuentes</button>
+    <button class="moe-navb" data-v="porcorr" onclick="moeView('porcorr')">⏳ Por corregir <span id="moe-n-porcorr"></span></button>
+    <button class="moe-navb" data-v="corr" onclick="moeView('corr')">✔ Corregidas <span id="moe-n-corr"></span></button>
     <button class="moe-navb" data-v="trend" onclick="moeView('trend')">📈 Tendencia</button>
   </div>
 
@@ -14528,6 +14530,22 @@ Sigue estas reglas:
 
   <div class="moe-panel" id="moe-pv-errores">
     <div class="moe-card"><h3>⚠️ Errores más frecuentes</h3><div class="body moe-scroll" id="moe-errores"></div></div>
+  </div>
+
+  <div class="moe-panel" id="moe-pv-porcorr">
+    <div class="moe-card">
+      <h3>⏳ Devueltos por corregir <small id="moe-sub-porcorr"></small></h3>
+      <div class="moe-tools"><input type="text" id="moe-q-porcorr" placeholder="Buscar paciente, orden, error o empleado…" oninput="moeRender()"><button class="btn btn-secondary" onclick="moeSetPeriod('todo')" title="Ver todo el historial">Ver todo el historial</button></div>
+      <div class="moe-xs moe-scroll" id="moe-lc-porcorr"></div>
+    </div>
+  </div>
+
+  <div class="moe-panel" id="moe-pv-corr">
+    <div class="moe-card">
+      <h3>✔ Devueltos y ya corregidos <small id="moe-sub-corr"></small></h3>
+      <div class="moe-tools"><input type="text" id="moe-q-corr" placeholder="Buscar paciente, orden, error o empleado…" oninput="moeRender()"><button class="btn btn-secondary" onclick="moeSetPeriod('todo')" title="Ver todo el historial">Ver todo el historial</button></div>
+      <div class="moe-xs moe-scroll" id="moe-lc-corr"></div>
+    </div>
   </div>
 
   <div class="moe-panel" id="moe-pv-trend">
@@ -42079,7 +42097,7 @@ window.moeRender=function(){
 
   $('moe-areas').innerHTML=hbars(areas,'blue');
   $('moe-errores').innerHTML=hbars(group(errRows(per),function(r){return r.error;},function(r){return r.error;}),'amber');
-  renderTrend(all,cur);
+  renderTrend(all,cur);renderEstL(per);
 
   /* Listado */
   var q=norm(val('moe-q')), st=val('moe-estado');
@@ -42107,6 +42125,23 @@ window.moeRender=function(){
   moeSelUpd();renderAlerts();
 };
 
+function durTxt(ms){if(!(ms>0))return '';var m=Math.round(ms/60000);if(m<60)return m+' min';var h=Math.round(m/60);if(h<48)return h+' h';return Math.round(h/24)+' días';}
+function renderEstL(per){
+  [['porcorr',false],['corr',true]].forEach(function(c){
+    var k=c[0],isOk=c[1],box=$('moe-lc-'+k);if(!box)return;
+    var base=per.filter(function(r){return (r.estado==='corregido')===isOk;});
+    var nb=$('moe-n-'+k);if(nb)nb.textContent='('+base.length+')';
+    var q=norm(val('moe-q-'+k));
+    var lst=base.filter(function(r){return !q||norm([r.paciente,r.orden,r.error,r.detalle,r.area,r.empleado].join(' ')).indexOf(q)>=0;})
+      .sort(function(a,b){return isOk?new Date(b.corrTs||b.ts)-new Date(a.corrTs||a.ts):new Date(a.ts)-new Date(b.ts);});
+    var sb=$('moe-sub-'+k);if(sb)sb.textContent=lst.length+' registro(s)';
+    box.innerHTML=lst.length?'<table class="moe-tbl"><thead><tr><th>Devuelto el</th><th>Paciente</th><th>N.º orden</th><th>Error</th><th>Devuelto a</th><th>'+(isOk?'Corregido el':'Tiempo pendiente')+'</th><th></th></tr></thead><tbody>'+
+      lst.map(function(r){
+        var last=isOk?'<span class="moe-tag ok">✔ '+(r.corrTs?fmt(r.corrTs):'Corregido')+'</span><div style="font-size:11px;color:var(--muted)">'+esc(r.corrPor||'')+(r.corrTs?' · en '+durTxt(new Date(r.corrTs)-new Date(r.ts)):'')+'</div>':'<span class="moe-tag dev">⏳ '+durTxt(Date.now()-new Date(r.ts))+'</span>';
+        return '<tr><td style="white-space:nowrap">'+fmt(r.ts)+'</td><td><b>'+esc(r.paciente)+'</b></td><td>'+esc(r.orden)+'</td><td>'+errHtml(r)+(r.detalle?'<div style="font-size:11px;color:var(--muted)">'+esc(r.detalle)+'</div>':'')+'</td><td><span class="moe-tag dev">↩ '+esc(r.empleado)+'</span><div style="font-size:11px;color:var(--muted)">'+esc(r.area)+'</div></td><td>'+last+'</td><td style="white-space:nowrap"><button class="moe-ico" title="Imprimir comprobante" onclick="moePrint([\''+r.id+'\'])">🖨️</button><button class="moe-ico" title="'+(isOk?'Reabrir':'Marcar como corregido')+'" onclick="moeToggle(\''+r.id+'\')">'+(isOk?'↩':'✔')+'</button></td></tr>';
+      }).join('')+'</tbody></table>':'<div class="moe-empty">'+(isOk?'No hay expedientes corregidos en este período.':'No hay expedientes por corregir en este período.')+'</div>';
+  });
+}
 function renderTrend(all,cur){
   var B=[],byMonth=false,s=cur.s,e=cur.e,now=new Date(),d0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   if(period==='hoy'){s=addDays(d0,-6);e=addDays(d0,1);}

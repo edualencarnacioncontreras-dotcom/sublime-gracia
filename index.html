@@ -24963,10 +24963,54 @@ function waSinApp(msg, copiado) {
   document.getElementById('wa-av-ok').onclick = () => box.remove();
   document.getElementById('wa-av-web').onclick = () => {
     box.remove();
-    const w = window.open('https://web.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank');
-    if (!w) location.href = 'https://web.whatsapp.com/send?text=' + encodeURIComponent(msg);
+    const u = encodeURIComponent(msg).length > 1800 ? 'https://web.whatsapp.com/' : 'https://web.whatsapp.com/send?text=' + encodeURIComponent(msg);
+    const w = window.open(u, '_blank');
+    if (!w) location.href = u;
   };
   setTimeout(() => { if (box.isConnected) box.remove(); }, 30000);
+}
+
+// Lista grande: WhatsApp no acepta textos largos por enlace. Se copia el mensaje y se pega en el chat.
+function waPartir(msg, max) {
+  const parts = []; let cur = '';
+  msg.split('\n\n').forEach(par => {
+    if (cur && (cur.length + par.length + 2) > max) { parts.push(cur); cur = ''; }
+    cur += (cur ? '\n\n' : '') + par;
+  });
+  if (cur) parts.push(cur);
+  return parts;
+}
+function waListaGrande(msg, nDocs, copiado) {
+  const old = document.getElementById('wa-aviso'); if (old) old.remove();
+  const parts = waPartir(msg, 3500);
+  const box = document.createElement('div');
+  box.id = 'wa-aviso';
+  box.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100000;background:#fff;color:#111;border:1px solid #1da851;border-radius:12px;padding:16px 18px;box-shadow:0 8px 40px rgba(0,0,0,.45);max-width:94vw;width:460px;max-height:86vh;overflow:auto;font:13px/1.45 Arial,sans-serif;';
+  box.innerHTML = '<div style="font-weight:800;font-size:15px;margin-bottom:6px">📲 Lista grande (' + nDocs + ' doctores)</div>'
+    + '<div style="margin-bottom:10px;color:#333">' + (copiado ? '✔ <b>El mensaje completo ya está copiado.</b>' : '⚠️ No se pudo copiar automáticamente; usa «Copiar todo».')
+    + '<br>WhatsApp no deja enviar listas largas por enlace: abre el chat que quieras y pega con <b>Ctrl+V</b>, luego envía.</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+    + '<button id="wa-g-all" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer">📋 Copiar todo</button>'
+    + '<button id="wa-g-web" style="background:#25d366;border:1px solid #1da851;color:#fff;font-weight:800;border-radius:8px;padding:8px 12px;cursor:pointer">Abrir WhatsApp Web</button>'
+    + '<button id="wa-g-app" style="background:#e8ecf2;border:1px solid #8a9ab0;border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:600">Abrir app</button>'
+    + '<button id="wa-g-x" style="background:#fff;border:1px solid #8a9ab0;border-radius:8px;padding:8px 12px;cursor:pointer">Cerrar</button></div>'
+    + '<div style="font-weight:700;margin:4px 0">Si prefieres enviarla en ' + parts.length + ' mensajes más cortos:</div>'
+    + '<div id="wa-g-parts" style="display:flex;gap:6px;flex-wrap:wrap"></div>'
+    + '<div id="wa-g-ok" style="margin-top:8px;color:#15803d;font-weight:700"></div>';
+  document.body.appendChild(box);
+  const ok = t => { const e = document.getElementById('wa-g-ok'); if (e) e.textContent = t; };
+  document.getElementById('wa-g-all').onclick = () => waCopiar(msg).then(r => ok(r ? '✔ Mensaje completo copiado' : '❌ No se pudo copiar'));
+  document.getElementById('wa-g-web').onclick = () => { const w = window.open('https://web.whatsapp.com/', '_blank'); if (!w) location.href = 'https://web.whatsapp.com/'; };
+  document.getElementById('wa-g-app').onclick = () => { const a = document.createElement('a'); a.href = 'whatsapp://send'; document.body.appendChild(a); a.click(); a.remove(); };
+  document.getElementById('wa-g-x').onclick = () => box.remove();
+  const cont = document.getElementById('wa-g-parts');
+  parts.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.textContent = 'Copiar parte ' + (i + 1) + '/' + parts.length;
+    b.style.cssText = 'background:#eef2ff;border:1px solid #93a3d9;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600';
+    b.onclick = () => waCopiar(t).then(r => { ok(r ? '✔ Parte ' + (i + 1) + ' copiada — pégala en WhatsApp y envía; luego copia la siguiente' : '❌ No se pudo copiar'); b.style.background = '#dcfce7'; });
+    cont.appendChild(b);
+  });
 }
 function openWaShare() {
   const docs = waGetFiltered();
@@ -24983,10 +25027,11 @@ function openWaShare() {
   window.addEventListener('blur', marcar, { once: true });
   const onVis = () => { if (document.hidden) appAbrio = true; };
   document.addEventListener('visibilitychange', onVis);
-  const largo = encodeURIComponent(msg).length > 6000;
+  const largo = false; // siempre se envía el texto completo a la app
   const a = document.createElement('a');
   a.href = largo ? 'whatsapp://send' : 'whatsapp://send?text=' + encodeURIComponent(msg);
   document.body.appendChild(a); a.click(); a.remove();
+  if (encodeURIComponent(msg).length > 6000 && typeof toast === 'function') toast('📋 Lista copiada: si WhatsApp abre sin texto, pega con Ctrl+V', 'success');
   setTimeout(() => {
     window.removeEventListener('blur', marcar);
     document.removeEventListener('visibilitychange', onVis);

@@ -42531,6 +42531,13 @@ window.moePrintSel=function(){var ids=Object.keys(sel);if(!ids.length)return;moe
 
 /* ── Comprobante imprimible (una hoja por empleado) ── */
 function fmtD(ts){var d=new Date(ts),h=d.getHours(),ap=h>=12?'p. m.':'a. m.';h=h%12||12;return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+'<br><span class="tm">'+pad(h)+':'+pad(d.getMinutes())+' '+ap+'</span>';}
+function prevNotePrint(r){
+  var h='',k=ordKey(r.orden),t0=new Date(r.ts).getTime();
+  (r.hist||[]).filter(function(e){return e.acc==='Asignó otro error';}).forEach(function(e){h+='<div class="det" style="margin-top:3px">➕ Otro error asignado el '+fmt(e.ts)+': <b>'+esc(e.det||'')+'</b></div>';});
+  if(k)load().filter(function(x){return x.id!==r.id&&!x.anulado&&ordKey(x.orden)===k&&new Date(x.ts).getTime()<=t0;}).sort(byDateDesc).slice(0,3).forEach(function(x){
+    h+='<div class="det" style="margin-top:3px">↩ Ya devuelta el '+fmt(x.ts)+' por «'+esc(errsOf(x).join(' + ')||x.error||'—')+'» · '+(x.estado==='corregido'?'Corregida'+(x.corrTs?' el '+fmt(x.corrTs):''):'Por corregir')+'</div>';});
+  return h;
+}
 window.moePrint=function(ids){
   var map={};load().forEach(function(r){map[r.id]=r;});
   var rows=(ids||[]).map(function(i){return map[i];}).filter(Boolean);
@@ -42542,7 +42549,7 @@ window.moePrint=function(ids){
   var n=rows.length,corr=rows.filter(function(r){return r.estado==='corregido';}).length,pend=n-corr;
   var tr=rows.map(function(r){
     var ok=r.estado==='corregido';
-    return '<tr><td class="dt">'+fmtD(r.ts)+'</td><td class="b">'+esc(r.orden)+'</td><td class="b">'+esc(r.paciente)+'</td><td>'+errHtml(r)+(r.detalle?'<div class="det">'+esc(r.detalle)+'</div>':'')+'</td><td class="b">'+esc(r.empleado)+'</td></tr>';
+    return '<tr><td class="dt">'+fmtD(r.ts)+'</td><td class="b">'+esc(r.orden)+'</td><td class="b">'+esc(r.paciente)+'</td><td>'+errHtml(r)+(r.detalle?'<div class="det">'+esc(r.detalle)+'</div>':'')+prevNotePrint(r)+'</td><td class="b">'+esc(r.empleado)+'</td></tr>';
   }).join('');
   var pages='<section class="pg"><div class="hd"><div class="lbl">ERROR A CORREGIR POR '+esc(areas.join(' / ').toUpperCase())+'</div><div class="ttl">'+emps.map(esc).join(' &nbsp;|&nbsp; ')+'</div></div>'+
     '<div class="meta"><div><b>EEMonitoreo — Errores Internos</b><br><span>Emergencias seleccionadas para entregar · '+n+' seleccionadas</span></div><div class="r">Impreso: '+nowS+'<br>Total: <b>'+n+'</b> registros</div></div>'+

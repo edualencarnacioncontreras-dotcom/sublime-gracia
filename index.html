@@ -42267,12 +42267,12 @@ window.moeDupCheck=function(fill){
   var ids={};byO.forEach(function(r){ids[r.id]=1;});
   var byP=prevByPac(pac).filter(function(r){return !ids[r.id];});
   function item(r){
-    var an=!!r.anulado,ok=r.estado==='corregido',st=an?'🚫 Anulada':ok?'✔ Corregido':'En corrección';
+    var an=!!r.anulado,ok=r.estado==='corregido',st=an?'🚫 Anulada':ok?('✔ YA FUE CORREGIDO'+(r.corrTs?' el '+fmt(r.corrTs):'')):'⏳ TODAVÍA EN CORRECCIÓN (aún no corregido)';
     return '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid rgba(245,158,11,.35);padding:6px 0;font-size:12px"><div style="min-width:0"><b>Orden '+esc(r.orden)+'</b> · '+esc(r.paciente)+' · '+fmt(r.ts)+'<br><span style="color:var(--muted)">'+esc(r.error||'—')+' → '+esc(r.empleado||'—')+(r.area?' ('+esc(r.area)+')':'')+' · '+st+' · registró '+esc(r.por||'—')+'</span></div>'+(an?'':'<button type="button" class="btn btn-secondary" style="font-size:11px;padding:4px 9px;white-space:nowrap" onclick="moeDupUse(\''+r.id+'\')">↺ Usar estos datos</button>')+'</div>';
   }
   function grp(a){var s=a.slice(0,4).map(item).join('');if(a.length>4)s+='<div style="font-size:11px;color:var(--muted);padding-top:4px">+'+(a.length-4)+' más · usa la 🔍 búsqueda rápida para verlas todas</div>';return s;}
   var H='';
-  if(byO.length)H+='<div style="font-weight:800;font-size:13px;color:#b45309">⚠️ Esta orden YA se devolvió anteriormente ('+byO.length+(byO.length>1?' veces':' vez')+')</div>'+grp(byO);
+  if(byO.length){var _v=byO.filter(function(r){return !r.anulado;}),_u=_v[0],_t='';if(_u){_t=(_u.estado==='corregido')?'✔ Ya fue enviada a corregir antes y YA FUE CORREGIDA. Si guardas, se enviará a corregir OTRA VEZ.':'⏳ Ya fue enviada a corregir antes y TODAVÍA NO ha sido corregida (sigue en corrección).';}H+='<div style="font-weight:800;font-size:13px;color:#b45309">⚠️ Esta orden YA se devolvió anteriormente ('+byO.length+(byO.length>1?' veces':' vez')+')'+(_t?'<br><span style="font-weight:700">'+_t+'</span>':'')+'</div>'+grp(byO);}
   if(byP.length)H+=(H?'<div style="height:8px"></div>':'')+'<div style="font-weight:800;font-size:13px">ℹ️ Este paciente tiene '+byP.length+(byP.length>1?' devoluciones anteriores':' devolución anterior')+'</div>'+grp(byP);
   box.innerHTML=H;box.style.display=H?'':'none';
 };
@@ -42319,7 +42319,7 @@ window.moeSave=function(){
       area=val('moe-f-area').trim(),emp=empGet(),f=val('moe-f-fecha'),causa=val('moe-f-causa'),grav=val('moe-f-grav');
   var miss=[];if(!pac)miss.push('nombre del paciente');if(!ord)miss.push('número de orden');if(!err)miss.push('error');if(!area)miss.push('área');if(!emp)miss.push('empleado');
   if(miss.length){toast('⚠️ Falta: '+miss.join(', '),'yellow');return;}
-  if(!editId){var dd=prevByOrder(ord).filter(function(x){return !x.anulado;});if(dd.length&&!confirm('⚠️ La orden '+ord+' ya fue devuelta anteriormente ('+dd.length+(dd.length>1?' veces':' vez')+').\n\n¿Registrar otra devolución de la misma orden?'))return;}
+  if(!editId){var dd=prevByOrder(ord).filter(function(x){return !x.anulado;});if(dd.length){var _ul=dd[0],_est=(_ul.estado==='corregido')?'Esa devolución YA FUE CORREGIDA'+(_ul.corrTs?' el '+fmt(_ul.corrTs):'')+'.':'Esa devolución TODAVÍA ESTÁ EN CORRECCIÓN (aún no ha sido corregida).';if(!confirm('⚠️ La orden '+ord+' ya fue enviada a corregir anteriormente ('+dd.length+(dd.length>1?' veces':' vez')+').\n\n'+_est+'\n\n¿Quieres enviarla a corregir OTRA VEZ?'))return;}}
   var ce=getEmps().filter(function(c){return norm(c.n)===norm(emp);})[0];
   if(ce){emp=ce.n;}else{var EL=getEmps();EL.push({n:emp,a:area,t:''});jset(EMKEY,EL);}
   var svc=$('moe-f-errsave');

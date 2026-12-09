@@ -42098,7 +42098,7 @@ window.moeRender=function(){
       var ok=r.estado==='corregido';
       if(r.anulado)return '<tr style="opacity:.7"><td class="c0"></td><td style="white-space:nowrap">'+fmt(r.ts)+'</td><td><s>'+esc(r.paciente)+'</s></td><td><s>'+esc(r.orden)+'</s></td><td>'+errHtml(r)+'</td><td>'+esc(r.empleado)+'<div style="font-size:11px;color:var(--muted)">'+esc(r.area)+'</div></td><td colspan="2"><span class="moe-tag dev">🚫 Anulado</span><div style="font-size:11px;color:var(--muted)">'+esc(r.anulado.por||'')+' · '+esc(r.anulado.motivo||'')+'</div></td><td style="white-space:nowrap"><button class="moe-ico" title="Historial" onclick="moeHist(\''+r.id+'\')">🕘</button>'+(canDelete()?'<button class="moe-ico" title="Restaurar" onclick="moeRestore(\''+r.id+'\')">↩</button>':'')+'</td></tr>';
       return '<tr id="moe-row-'+r.id+'" class="'+(sel[r.id]?'sel':'')+'"><td class="c0"><input type="checkbox" class="moe-chk" '+(sel[r.id]?'checked ':'')+'onchange="moeSelOne(\''+r.id+'\',this.checked)"></td><td style="white-space:nowrap">'+fmt(r.ts)+'<div style="font-size:11px;color:var(--muted)">'+esc(r.por||'')+'</div></td><td><b>'+esc(r.paciente)+'</b></td><td>'+esc(r.orden)+'</td>'+
-        '<td>'+errHtml(r)+gravTag(r)+(r.detalle?'<div style="font-size:11px;color:var(--muted)">'+esc(r.detalle)+'</div>':'')+'</td>'+
+        '<td>'+errHtml(r)+gravTag(r)+(r.detalle?'<div style="font-size:11px;color:var(--muted)">'+esc(r.detalle)+'</div>':'')+prevNote(r)+'</td>'+
         '<td><span class="moe-tag dev">↩ '+esc(r.empleado)+'</span><div style="font-size:11px;color:var(--muted);margin-top:2px">Área: '+esc(r.area)+'</div></td>'+
         '<td>'+(ok?'<span class="moe-tag ok">✔ Corregido</span><div style="font-size:11px;color:var(--muted)">'+(r.corrTs?fmt(r.corrTs):'')+'</div>':'<span class="moe-tag dev">En corrección</span>'+ovdTag(r)+'')+'</td>'+
         '<td class="n"><label title="Marcar como recibida / corregida" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" class="moe-chk" '+(ok?'checked ':'')+'onchange="moeToggle(\''+r.id+'\')"> '+(ok?'Sí':'No')+'</label></td><td style="white-space:nowrap"><button class="moe-ico" title="Historial de cambios" onclick="moeHist(\''+r.id+'\')">🕘</button><button class="moe-ico" title="Imprimir comprobante" onclick="moePrint([\''+r.id+'\'])">🖨️</button><button class="moe-ico" title="'+(ok?'Reabrir':'Marcar como corregido')+'" onclick="moeToggle(\''+r.id+'\')">'+(ok?'↩':'✔')+'</button><button class="moe-ico" title="Editar" onclick="moeOpen(\''+r.id+'\')">✏️</button>'+(canDelete()?'<button class="moe-ico" title="Anular (queda en el historial)" onclick="moeDel(\''+r.id+'\')">🚫</button>':'')+'</td></tr>';
@@ -42332,6 +42332,16 @@ window.moeDupUse=function(id){
 var errs=[];
 function errsOf(r){return (r.errores&&r.errores.length)?r.errores:(r.error?[r.error]:[]);}
 function errRows(a){var o=[];a.forEach(function(r){var e=errsOf(r);if(!e.length)e=['(sin especificar)'];e.forEach(function(x){o.push({error:x});});});return o;}
+function prevNote(r){
+  var k=ordKey(r.orden),h='';if(!k)return '';
+  var t0=new Date(r.ts).getTime();
+  load().filter(function(x){return x.id!==r.id&&!x.anulado&&ordKey(x.orden)===k&&new Date(x.ts).getTime()<=t0;}).sort(byDateDesc).slice(0,3).forEach(function(x){
+    var ok=x.estado==='corregido';
+    h+='<div style="font-size:11px;margin-top:4px;padding:4px 7px;border-radius:6px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45)">↩ <b>Ya fue devuelta el '+fmt(x.ts)+'</b> por «'+esc(errsOf(x).join(' + ')||x.error||'—')+'» → '+esc(x.empleado||'—')+' · '+(ok?'<b style="color:#15803d">✔ Corregida'+(x.corrTs?' el '+fmt(x.corrTs):'')+'</b>':'<b style="color:#b45309">⏳ Por corregir</b>')+'<br>🔁 Devuelta de nuevo ahora ('+fmt(r.ts)+')</div>';
+  });
+  (r.hist||[]).filter(function(e){return e.acc==='Asignó otro error';}).forEach(function(e){h+='<div style="font-size:11px;margin-top:4px;color:#1e40af">➕ Otro error asignado el '+fmt(e.ts)+': '+esc(e.det||'')+'</div>';});
+  return h;
+}
 function errHtml(r){var e=errsOf(r);if(e.length<2)return esc(e[0]||r.error||'');return e.map(function(x){return '• '+esc(x);}).join('<br>');}
 function errRender(){
   var b=$('moe-f-errlist');if(!b)return;

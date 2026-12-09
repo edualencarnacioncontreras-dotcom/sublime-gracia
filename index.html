@@ -14507,7 +14507,7 @@ Sigue estas reglas:
       <input type="text" id="moe-q" placeholder="Buscar paciente, orden, error, área o empleado…" oninput="moeRender()">
       <select id="moe-estado" onchange="moeRender()">
         <option value="">Todos los estados</option>
-        <option value="pendiente">En corrección (pendientes)</option>
+        <option value="pendiente" selected>En corrección (pendientes)</option>
         <option value="corregido">Corregidos</option>
       </select>
       <button class="btn btn-secondary" onclick="moeSelPend()" title="Marcar todos los pendientes de la lista">☑ Seleccionar pendientes</button>
@@ -43153,7 +43153,7 @@ function extraSec(D){
   h+='<div class="stcols"><div><h4 class="sth">Por causa probable</h4>'+miniT(D.cz,D.tot)+'</div><div><h4 class="sth">Por gravedad</h4>'+miniT(D.gv,D.tot)+'</div></div>';
   return h;
 }
-window.moeInit=function(){ensureModal();var s=$('moe-estado');if(s&&!s.querySelector('option[value="anulado"]'))s.insertAdjacentHTML('beforeend','<option value="anulado">🚫 Anulados</option>');moeRender();};
+window.moeInit=function(){ensureModal();var s=$('moe-estado');if(s&&!s.querySelector('option[value="anulado"]'))s.insertAdjacentHTML('beforeend','<option value="anulado">🚫 Anulados</option>');if(s)s.value='pendiente';moeRender();};
 
 /* Refresco automático cuando otro usuario guarda (Firebase actualiza localStorage) */
 setInterval(function(){

@@ -42852,38 +42852,44 @@ function buildMsg(emp,inclDet,inclHist){
   var n=rows.length,ok=rows.filter(function(r){return r.estado==='corregido';}).length,pe=n-ok,errs=groupErr(rows);
   var per=rangeTxt(val('moe-s-d1'),val('moe-s-d2'));per=per.charAt(0).toLowerCase()+per.slice(1);
   var first=tc(emp.trim().split(/\s+/)[0]),L=[];
-  L.push('Hola *'+first+'* 👋');L.push('');
+  var hh=new Date().getHours(),sal=hh<12?'Buenos días':(hh<19?'Buenas tardes':'Buenas noches');
+  var pl=function(c,s1,sp){return c+' '+(c===1?s1:sp);};
+  L.push(sal+', *'+first+'*.');L.push('');
   if(!n){
-    L.push('Te escribo desde *Monitoreo de Emergencia*: en el período ('+per+') *no tienes expedientes devueltos*. ¡Excelente trabajo! 👏 Sigue así.');
+    L.push('Te escribo desde *Monitoreo de Emergencia*. En el período ('+per+') *no registras expedientes devueltos*. Excelente trabajo, gracias por tu dedicación y tu cuidado en cada proceso. Te invitamos a mantener ese nivel.');
   }else{
-    L.push('Te escribo desde *Monitoreo de Emergencia* para darte seguimiento a tus expedientes devueltos ('+per+').');L.push('');
-    L.push('📊 *Resumen*');
+    L.push('Te escribo desde *Monitoreo de Emergencia* para compartirte el seguimiento de tus expedientes devueltos ('+per+'). Nuestro objetivo es acompañarte para que cada proceso salga correcto desde la primera vez.');L.push('');
+    L.push('*Resumen*');
     L.push('• Expedientes devueltos: *'+n+'*');
-    L.push('• Corregidos: '+ok+'  |  Pendientes: '+pe);L.push('');
-    L.push('⚠️ *En lo que estás fallando*');
-    errs.slice(0,5).forEach(function(e,i){L.push((i+1)+'. *'+e.n+'* — '+e.c+(e.c===1?' vez':' veces')+' ('+pcn(e.c,n)+')');});L.push('');
-    L.push('🎯 *Qué debes mejorar y a qué prestar atención*');
+    L.push('• Corregidos: '+ok);
+    L.push('• Pendientes de corrección: '+pe);L.push('');
+    L.push('*Errores más frecuentes*');
+    errs.slice(0,5).forEach(function(e,i){L.push((i+1)+'. '+e.n+' — '+(e.c===1?'1 vez':e.c+' veces')+' ('+pcn(e.c,n)+')');});L.push('');
+    L.push('*Recomendaciones*');
     var seen={};errs.slice(0,3).forEach(function(e){var tp=tipFor(e.n);if(!seen[tp]){seen[tp]=1;L.push('• '+tp);}});
-    L.push('• Antes de entregar cada expediente, haz una revisión final completa.');
-    if(pe>0){L.push('');L.push('⏳ Tienes *'+pe+'* expediente(s) pendiente(s) de corrección. Por favor entrégalos lo antes posible.');}
+    L.push('• Antes de entregar cada expediente, realiza una revisión final completa.');
+    if(pe>0){L.push('');L.push('*Pendiente por tu parte*');L.push('Tienes '+(pe===1?'*1 expediente pendiente* de corrección':'*'+pe+' expedientes pendientes* de corrección')+'. Te agradecemos corregirlos y entregarlos lo antes posible.');}
+    else{L.push('');L.push('Valoramos que todos tus expedientes devueltos ya fueron corregidos. Gracias por tu pronta respuesta.');}
     if(inclDet){
-      L.push('');L.push('🧾 *Detalle de los errores del período*');
-      rows.forEach(function(r){L.push('• '+dstr(new Date(r.ts))+' · Orden '+r.orden+' · '+r.paciente+' — '+r.error+(r.estado==='corregido'?' ✅':' ⏳'));});
+      L.push('');L.push('*Detalle de los expedientes del período*');
+      rows.forEach(function(r){L.push('• '+dstr(new Date(r.ts))+' | Orden '+r.orden+' | '+r.paciente+' | '+r.error+' ('+(r.estado==='corregido'?'Corregido':'Pendiente')+')');});
     }
   }
   if(inclHist){
     var all=act().filter(function(r){return norm(r.empleado)===norm(emp);}),tot=all.length,okH=all.filter(function(r){return r.estado==='corregido';}).length,M={};
     all.forEach(function(r){var d=new Date(r.ts),k=d.getFullYear()+'-'+pad(d.getMonth()+1);M[k]=(M[k]||0)+1;});
-    L.push('');L.push('📈 *Tu historial de errores*');
+    L.push('');L.push('*Tu historial de seguimiento*');
     L.push('• Total acumulado: *'+tot+'* ('+okH+' corregidos, '+(tot-okH)+' pendientes)');
     Object.keys(M).sort().reverse().slice(0,4).forEach(function(k){var p=k.split('-');L.push('• '+tc(MESES[+p[1]-1])+' '+p[0]+': '+M[k]);});
     var top=groupErr(all).slice(0,3);
-    if(top.length){L.push('• Los que más se repiten:');top.forEach(function(e){L.push('   – '+e.n+' ('+e.c+')');});}
+    if(top.length){L.push('• Los que más se repiten:');top.forEach(function(e){L.push('   - '+e.n+' ('+e.c+')');});}
   }
   var com=val('moe-m-com').trim(),rev=val('moe-m-rev');
-  if(com||rev){L.push('');L.push('🤝 *Compromiso*');if(com)L.push('• '+com);if(rev)L.push('• Revisaremos tu avance el *'+dstr(new Date(rev+'T00:00:00'))+'*.');}
-  L.push('');L.push('Gracias por tu compromiso 🙌 Si tienes dudas o necesitas apoyo, estoy a la orden.');L.push('');
-  L.push('— '+(who()||'Supervisión')+' · _Monitoreo de Emergencia_');
+  if(com||rev){L.push('');L.push('*Compromiso acordado*');if(com)L.push('• '+com);if(rev)L.push('• Daremos seguimiento a tu avance el *'+dstr(new Date(rev+'T00:00:00'))+'*.');}
+  L.push('');L.push('Gracias por tu compromiso y por el trabajo que realizas. Si tienes dudas o necesitas apoyo, cuenta conmigo.');L.push('');
+  L.push('Saludos cordiales,');
+  L.push((who()||'Supervisión'));
+  L.push('_Monitoreo de Emergencia_');
   return L.join('\n');
 }
 function ensureM(){

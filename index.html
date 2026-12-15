@@ -21784,6 +21784,9 @@ function deleteLink(id) {
   @media print{
     @page{size:A5 portrait;margin:12mm;}
     body.o2-printing > *:not(#o2-detail-overlay){display:none !important;}
+    /* FIX: la regla global 'body * {visibility:hidden}' dejaba la hoja en blanco; esto la anula solo para el detalle de oxígeno */
+    body.o2-printing #o2-detail-overlay,body.o2-printing #o2-detail-overlay *{visibility:visible !important;}
+    body.o2-printing #o2-detail-overlay{position:absolute !important;left:0;top:0;width:100%;}
     body.o2-printing{background:#fff !important;}
     body.o2-printing #o2-detail-overlay{position:static;display:block;background:none;backdrop-filter:none;padding:0;overflow:visible;}
     body.o2-printing .o2d-card{max-width:none;background:#fff !important;color:#000 !important;box-shadow:none;border:1.5px solid #000;border-radius:10px;padding:18px;}

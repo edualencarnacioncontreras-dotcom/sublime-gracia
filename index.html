@@ -2483,7 +2483,15 @@ table td:first-child div:first-child { font-weight: 700 !important; }
 window.normQ = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
 window.docMatchQ = function (d, q) {
   var h = window.normQ([d.name, d.especialidad, d.categoria, d.departamento, d.secretaria, d.celular, d.telefono, d.consultorio, d.piso, d.comentario].join(" "));
-  return window.normQ(q).split(/\s+/).filter(Boolean).every(function (w) { return h.indexOf(w) >= 0; });
+  /* Palabras (letras): deben EMPEZAR una palabra del texto => "urologo" ya no encuentra "neurologo".
+     Numeros (telefonos, consultorio): se siguen buscando en cualquier parte. */
+  return window.normQ(q).split(/\s+/).filter(Boolean).every(function (w) {
+    if (/[a-z]/.test(w)) {
+      var esc = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp("(^|[^a-z0-9])" + esc).test(h);
+    }
+    return h.indexOf(w) >= 0;
+  });
 };
 </script>
 </head>

@@ -2481,6 +2481,18 @@ table td:first-child div:first-child { font-weight: 700 !important; }
 /* Busqueda de doctores: sin tildes, sin importar mayusculas, y cada palabra puede estar en cualquier campo
    (nombre, especialidad, categoria, departamento, consultorio...). Cada fila es una especialidad del medico. */
 window.normQ = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+/* Especialidades: una sola por nombre (ignora tildes, puntos, espacios y "-ólogo/-óloga" vs "-ología") */
+window.espKey = function (s) { return window.normQ(s).replace(/[^a-z0-9]+/g, " ").trim().replace(/olog[oa]s?\b/g, "ologia"); };
+window.espList = function (d) { return String(d.especialidad || "").split(/\s*[\/;·]\s*/).filter(function (x) { return window.espKey(x); }); };
+window.espHas = function (d, f) { var k = window.espKey(f); return window.espList(d).some(function (x) { return window.espKey(x) === k; }); };
+window.espOptions = function (docs) {
+  var m = {};
+  docs.forEach(function (d) { window.espList(d).forEach(function (x) {
+    var k = window.espKey(x), v = x.trim().replace(/\.+$/, "").toUpperCase();
+    if (!m[k] || (!/[ÁÉÍÓÚ]/.test(m[k]) && /[ÁÉÍÓÚ]/.test(v))) m[k] = v;
+  }); });
+  return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.localeCompare(b, "es"); });
+};
 window.docMatchQ = function (d, q) {
   var h = window.normQ([d.name, d.especialidad, d.categoria, d.departamento, d.secretaria, d.celular, d.telefono, d.consultorio, d.piso, d.comentario].join(" "));
   /* Palabras (letras): deben EMPEZAR una palabra del texto => "urologo" ya no encuentra "neurologo".
@@ -20652,24 +20664,23 @@ function renderDoctors() {
   const espSel = document.getElementById('filter-especialidad');
   if (espSel) {
     const current = espSel.value;
-    const esps = [...new Set(store.doctors.map(d => d.especialidad).filter(Boolean))].sort();
-    espSel.innerHTML = '<option value="">Todas las especialidades</option>' + esps.map(e => `<option value="${e}" ${current===e?'selected':''}>${e}</option>`).join('');
+    const esps = window.espOptions(store.doctors);
+    espSel.innerHTML = '<option value="">Todas las especialidades</option>' + esps.map(e => `<option value="${e}" ${window.espKey(current)===window.espKey(e)?'selected':''}>${e}</option>`).join('');
   }
   const q = (document.getElementById('search-doctor')?.value || '').toLowerCase();
   const espFilter = espSel?.value || '';
   let docs = store.doctors.filter(d => {
     if (store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
-    if (espFilter && (d.especialidad||'').toUpperCase() !== espFilter.toUpperCase()) return false;
+    if (espFilter && !window.espHas(d, espFilter)) return false;
     if (q && !window.docMatchQ(d, q)) return false;
     return true;
   });
   const el = document.getElementById('doctors-table-body');
   if (!docs.length) { el.innerHTML = `<div class="empty-state"><div class="empty-icon">👨‍⚕️</div><p>No hay doctores para estos filtros.</p></div>`; return; }
-  el.innerHTML = `<table style="table-layout:fixed;width:100%;">
+  el.innerHTML = `<div style="padding:8px 10px;font-weight:700;">${docs.length} doctores</div><table style="table-layout:fixed;width:100%;">
     <colgroup>
       <col style="width:18%">
-      <col style="width:8%">
-      <col style="width:11%">
+      <col style="width:19%">
       <col style="width:5%">
       <col style="width:7%">
       <col style="width:10%">
@@ -20680,7 +20691,6 @@ function renderDoctors() {
     </colgroup>
     <thead><tr>
       <th style="padding:8px 10px;">Nombre</th>
-      <th style="padding:8px 10px;">Categoría</th>
       <th style="padding:8px 10px;">Especialidad</th>
       <th style="padding:8px 10px;">Piso</th>
       <th style="padding:8px 10px;">Consultorio</th>
@@ -20703,7 +20713,6 @@ function renderDoctors() {
           </div>
         </div>
       </td>
-      <td style="padding:7px 10px;font-size:11px;white-space:normal;word-break:break-word;">${d.categoria||'<span style="color:var(--muted)">—</span>'}</td>
       <td style="padding:7px 10px;">
         <span style="background:rgba(59,130,246,0.12);color:var(--accent);border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:100%;">${d.especialidad||'—'}</span>
       </td>
@@ -24851,7 +24860,7 @@ function getProyeccionData() {
     if (!d.name || !String(d.name).trim()) return false;
     if (!projHasCons(d.consultorio)) return false;   // sin consultorio en el Sheet → no se proyecta
     if (store.filterModule && store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
-    if (espFilter && (d.especialidad||'').toUpperCase() !== espFilter.toUpperCase()) return false;
+    if (espFilter && !window.espHas(d, espFilter)) return false;
     if (q && !window.docMatchQ(d, q)) return false;
     return true;
   });
@@ -24908,7 +24917,7 @@ function waGetFiltered() {
   return store.doctors.filter(d => {
     if (!d.name || !String(d.name).trim()) return false;
     if (store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
-    if (espFilter && (d.especialidad || '').toUpperCase() !== espFilter.toUpperCase()) return false;
+    if (espFilter && !window.espHas(d, espFilter)) return false;
     if (q && !window.docMatchQ(d, q)) return false;
     return true;
   });
@@ -41607,8 +41616,8 @@ window.arswInit=function(){render();};
 var DEF_SRC = { id: "1iGadyHUsCeTMbSLtA2Ax9-lzjaHUm2UJ", gid: "1542328018" };   // hoja de médicos (enlace de Google Sheets)
 function getSrc() { try { var x = JSON.parse(localStorage.getItem("cmm_gs_src_v1") || "null"); if (x && x.id) return x; } catch (e) {} return DEF_SRC; }
 function srcKey() { var x = getSrc(); return x.id + "|" + (x.gid || ""); }
-var EVERY_MS  = 10 * 60 * 1000;   // re-sincroniza cada 10 min
-var MIN_GAP   = 2 * 60 * 1000;    // y al volver a la pestaña (máx. 1 vez cada 2 min)
+var EVERY_MS  = 60 * 1000;        // re-sincroniza cada 1 min
+var MIN_GAP   = 15 * 1000;        // y al volver a la pestaña (máx. 1 vez cada 15 s)
 var MIN_ROWS  = 20;               // seguridad: si el Sheet trae menos doctores, no se toca nada
 var GRACE_MS  = 24 * 3600 * 1000; // doctores creados a mano hace <24 h no se quitan (da tiempo a ponerlos en el Sheet)
 
@@ -41687,10 +41696,9 @@ function buildSheetDoctors(rows) {
     var toks = tokens(full);
     if (!toks.length) continue;
     var key = keyOf(toks);
-    // UNA FILA = UN REGISTRO: la pantalla muestra exactamente las filas de la hoja (no se unen las repetidas)
-    var occKey = key + "|" + strip(esp), occN = (map[occKey] = (map[occKey] || 0) + 1);
-    var d = { name: full, nom: nom, ape: ape, toks: toks, key: key, uid: occKey + "|" + occN, esp0: strip(esp), cats: [], esps: [], cons: [], tels: [], pisos: [], cels: [], coms: [], src: [] };
-    list.push(d);
+    // UN DOCTOR = UN REGISTRO: las filas repetidas del mismo nombre se unen (suma especialidades y teléfonos)
+    var d = map[key];
+    if (!d) { d = map[key] = { name: full, nom: nom, ape: ape, toks: toks, key: key, uid: key, esp0: strip(esp), cats: [], esps: [], cons: [], tels: [], pisos: [], cels: [], coms: [], src: [] }; list.push(d); }
     d.src.push({ n: n + 1, cat: cat, esp: esp, cons: cons });     // de qué fila(s) de la hoja salió
     pushUnique(d.cats, cat);
     pushUnique(d.esps, esp);
@@ -41774,7 +41782,7 @@ function applyDiff(sheetDocs, manual) {
       d.gsPrev = { telefono: d.telefono || "", consultorio: d.consultorio || "", piso: d.piso || "" };   // valor anterior (recuperable)
       d.telefono = tel; d.consultorio = cons; d.piso = pisoN; d.nombre = s.nom; d.apellido = s.ape; ch = true;
     }
-    var celS = s.cels.join(" / "), comS = s.coms.join(" · "), catS = s.cats.join(" / "), espS = s.esps.join(" / ") || catS;
+    var celS = s.cels.join(" / "), comS = s.coms.join(" · "), catS = s.cats.join(" / "), espS = s.esps.join(" / ");
     // La hoja manda: celular, comentario, categoría y especialidad se igualan SIEMPRE (también se vacían si la hoja los tiene vacíos)
     if (sheetDocs.hasCel && clean(d.celular) !== celS) { d.celular = celS; ch = true; }
     if (sheetDocs.hasCom && clean(d.comentario) !== comS) { d.comentario = comS; ch = true; }
@@ -41796,13 +41804,23 @@ function applyDiff(sheetDocs, manual) {
     var id = "gs_" + hash36(s.uid); while (usedIds[id]) id += "x"; usedIds[id] = 1;
     store.doctors.push({
       id: id, name: s.name,
-      especialidad: (s.esps.join(" / ") || s.cats.join(" / ")),
+      especialidad: s.esps.join(" / "),
       departamento: s.esps.join(" / "),
       consultorio: s.cons.join(" / "),
       piso: s.pisos.join(" / "), nombre: s.nom, apellido: s.ape,
       telefono: s.tels.join(" / "),
       celular: s.cels.join(" / "), categoria: s.cats[0] || "", comentario: s.coms.join(" · "), email: "", secretaria: "", horario: "", informacion: "",
       moduleId: null, sin_ars: false, notas: [], arsLinks: [], fuente: "gsheet"
+    });
+  });
+
+  // Antes de quitar una ficha repetida, sus ARS pasan a la ficha que se queda
+  removeNow.forEach(function (e) {
+    sheetDocs.forEach(function (s, si) {
+      if (s.key !== e.key || sClaim[si] == null) return;
+      var keep = exist[sClaim[si]].d, seen = {};
+      keep.arsLinks = (keep.arsLinks || []).concat(e.d.arsLinks || []).filter(function (x) { var k = JSON.stringify(x); return seen[k] ? false : (seen[k] = 1); });
+      (store.links || []).forEach(function (l) { if (String(l.doctorId) === String(e.d.id)) l.doctorId = keep.id; });
     });
   });
 

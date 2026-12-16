@@ -2480,11 +2480,12 @@ table td:first-child div:first-child { font-weight: 700 !important; }
 <script>
 /* Busqueda de doctores: sin tildes, sin importar mayusculas, y cada palabra puede estar en cualquier campo
    (nombre, especialidad, categoria, departamento, consultorio...). Cada fila es una especialidad del medico. */
-window.normQ = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+window.normQ = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/peditr/g, "pediatr").replace(/pediatr[a-z]*/g, "pediatr").replace(/ortoped[a-z]*/g, "ortoped"); };
 /* Especialidades: una sola por nombre (ignora tildes, puntos, espacios y "-ólogo/-óloga" vs "-ología") */
 window.espKey = function (s) { return window.normQ(s).replace(/[^a-z0-9]+/g, " ").trim().replace(/olog[oa]s?\b/g, "ologia"); };
 window.espList = function (d) { return String(d.especialidad || "").split(/\s*[\/;·]\s*/).filter(function (x) { return window.espKey(x); }); };
-window.espHas = function (d, f) { var k = window.espKey(f); return window.espList(d).some(function (x) { return window.espKey(x) === k; }); };
+window.espHas = function (d, f) { var k = window.espKey(f); return window.espList(d).some(function (x) { var e = window.espKey(x); return e === k || (k === "pediatr" && e.split(" ").indexOf(k) >= 0); }); };
 window.espOptions = function (docs) {
   var m = {};
   docs.forEach(function (d) { window.espList(d).forEach(function (x) {
@@ -2492,6 +2493,21 @@ window.espOptions = function (docs) {
     if (!m[k] || (!/[ÁÉÍÓÚ]/.test(m[k]) && /[ÁÉÍÓÚ]/.test(v))) m[k] = v;
   }); });
   return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.localeCompare(b, "es"); });
+};
+/* Adultos / Pediátricos: según la especialidad. Quien tiene ambas sale en los dos. */
+window.edadFiltro = "";
+window.edadOk = function (d) {
+  if (!window.edadFiltro) return true;
+  var l = window.espList(d), ped = function (x) { return /pediatr|neonat|infantil/.test(window.normQ(x)); };
+  return window.edadFiltro === "ped" ? l.some(ped) : l.some(function (x) { return !ped(x); });
+};
+window.setEdad = function (v) {
+  window.edadFiltro = v;
+  document.querySelectorAll("[data-edad]").forEach(function (b) {
+    var on = b.getAttribute("data-edad") === v;
+    b.setAttribute("aria-pressed", on); b.style.background = on ? "#4f68d1" : "transparent"; b.style.color = on ? "#fff" : "inherit";
+  });
+  renderDoctors();
 };
 window.docMatchQ = function (d, q) {
   var h = window.normQ([d.name, d.especialidad, d.categoria, d.departamento, d.secretaria, d.celular, d.telefono, d.consultorio, d.piso, d.comentario].join(" "));
@@ -4022,7 +4038,8 @@ window.showPage = function(id) {
         <div class="table-header">
           <h3>Lista de Doctores</h3>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <button class="btn btn-primary" onclick="openDoctorModal()" id="inline-btn-nuevo-doctor" style="padding:6px 14px;font-size:12px;">➕ Nuevo Doctor</button>
+            <div role="group" aria-label="Tipo de paciente" style="display:inline-flex;flex-wrap:wrap;gap:4px;margin:0 8px 6px 0;vertical-align:middle;"><button type="button" data-edad="" aria-pressed="true" onclick="setEdad('')" style="padding:7px 14px;border:1px solid #4f68d1;border-radius:8px;cursor:pointer;font:inherit;font-size:12px;font-weight:700;background:#4f68d1;color:#fff;">Todos</button><button type="button" data-edad="adu" aria-pressed="false" onclick="setEdad('adu')" style="padding:7px 14px;border:1px solid #4f68d1;border-radius:8px;cursor:pointer;font:inherit;font-size:12px;font-weight:700;background:transparent;color:inherit;">Adultos</button><button type="button" data-edad="ped" aria-pressed="false" onclick="setEdad('ped')" style="padding:7px 14px;border:1px solid #4f68d1;border-radius:8px;cursor:pointer;font:inherit;font-size:12px;font-weight:700;background:transparent;color:inherit;">Pediátricos</button></div>
+<button class="btn btn-primary" onclick="openDoctorModal()" id="inline-btn-nuevo-doctor" style="padding:6px 14px;font-size:12px;">➕ Nuevo Doctor</button>
             <select id="filter-especialidad" onchange="renderDoctors()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);font-size:12px;">
               <option value="">Todas las especialidades</option>
             </select>
@@ -20671,6 +20688,7 @@ function renderDoctors() {
   const espFilter = espSel?.value || '';
   let docs = store.doctors.filter(d => {
     if (store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
+    if (!window.edadOk(d)) return false;
     if (espFilter && !window.espHas(d, espFilter)) return false;
     if (q && !window.docMatchQ(d, q)) return false;
     return true;
@@ -24860,6 +24878,7 @@ function getProyeccionData() {
     if (!d.name || !String(d.name).trim()) return false;
     if (!projHasCons(d.consultorio)) return false;   // sin consultorio en el Sheet → no se proyecta
     if (store.filterModule && store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
+    if (!window.edadOk(d)) return false;
     if (espFilter && !window.espHas(d, espFilter)) return false;
     if (q && !window.docMatchQ(d, q)) return false;
     return true;
@@ -24917,6 +24936,7 @@ function waGetFiltered() {
   return store.doctors.filter(d => {
     if (!d.name || !String(d.name).trim()) return false;
     if (store.filterModule !== 'all' && d.moduleId !== store.filterModule) return false;
+    if (!window.edadOk(d)) return false;
     if (espFilter && !window.espHas(d, espFilter)) return false;
     if (q && !window.docMatchQ(d, q)) return false;
     return true;
